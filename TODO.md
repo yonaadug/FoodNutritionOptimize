@@ -127,6 +127,36 @@ Feature work is specified in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
   - Dark chocolate reads High from one cocoa powder sample.
   - Many TDS foods have only 3 samples; fresh strawberry and spinach pesticide data is from 2016.
   - FDA FY2021-22 results are dashboard-only, and TDS pesticide data isn't published yet. Re-check periodically.
+    The 2026 dashboard now promises a full download for FY2018-22, pesticides included (see the next item).
+- [ ] **More food data beyond USDA** (research checked 2026-11-15:
+      [docs/research/DATA_SOURCES.md](docs/research/DATA_SOURCES.md), with every licence linked). Gaps today: vitamin D
+      is missing for 31% of foods (162 of 288 fish), vitamin K 32%, choline 37%, pantothenic acid 34%, manganese 29%.
+      We count as commercial (Plus), so every source below allows commercial use. In this order:
+  1. **USDA data we already have (public domain, small job).** Add the USDA/FDA/ODS iodine database (Release 4;
+     381 of its 438 food codes match our foods). Keep what `scripts/build_db.py` downloads but drops: Foundation
+     biotin (118 foods), iodine (47) and molybdenum (68), and SR Legacy amino acids (~5,000 foods). Adds new
+     nutrients, so the app needs columns, labels and Daily Values for them.
+  2. **Denmark's food composition database 6.1** (formerly Frida; CC BY 4.0, May 2026). 1,390 foods: choline ~1,245,
+     iodine 1,210, chromium 920, biotin 875, molybdenum 650, plus vitamin K and amino acids. English names and
+     FoodEx2 codes. Best gap-filler; needs matching to our foods and credit on the page.
+  3. **Germany's BLS 4.0** (CC BY 4.0 since December 2025; paid before). 7,140 foods, 138 nutrients incl. iodine,
+     biotin, chromium, molybdenum, vitamin K and amino acids. Fills gaps and adds European foods; needs credit.
+  4. **USDA Branded Foods** (public domain, ~434,000 products). Label nutrients only (vitamin D on about half, almost
+     never vitamin K, choline or B vitamins), so it adds foods, not gap-fills. Show it as a separate branded section.
+     Open Food Facts (4.9 million products) could follow for non-US products, but its ODbL share-alike licence means
+     publishing that part of our database.
+  5. **Contaminants:** check that FDA's Total Diet Study dashboard export really downloads FY2018-22 results
+     (pesticides included); if so it fills the gap above. Add FDA's TDS PFAS results. Both public domain and reuse
+     our existing TDS food mapping.
+  - Next tier, for international foods: UK CoFID (Open Government Licence), France CIQUAL 2025 (Etalab 2.0), Japan's
+    MEXT tables (commercial use allowed; Japanese names; has iodine, chromium, molybdenum, biotin), Norway's
+    Matvaretabellen (good for fish), Canadian Nutrient File 2026 (Canadian fortified foods).
+  - **Don't use:** the Netherlands' NEVO ("not allowed to charge (end)users", conflicts with Plus); New Zealand
+    (no changes allowed to its data); most FAO/INFOODS tables, India IFCT, Brazil, FooDB and Korea's API
+    (non-commercial); Australia (two conflicting licences, one share-alike, until clarified). No commercial API
+    (Nutritionix $499-1,850+/month, Edamam, FatSecret's 24-hour delete rule) lets us keep data on public food pages.
+  - **Check by hand first:** the FDA dashboard export, Finland's licence page (blocked automated reading), and the
+    Canadian Nutrient File 2026 food counts. FNDDS won't fill our gaps (only 4 foods missing vitamin D could gain it).
 - [ ] **Plan balance:** the sample day is about 49% fat (nuts and seeds), and the FDA preset leans on greens
       (255 g spinach, 2,270 mcg vitamin K), because the planner picks the fewest calories that meet every goal. Consider
       a macro-range goal for total fat in the presets, or a realistic-mix objective.

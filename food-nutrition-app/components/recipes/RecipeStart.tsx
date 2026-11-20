@@ -130,7 +130,7 @@ export default function RecipeStart({ error, errorCode = null, text, onTextChang
             {recents.length > 0 && (
                 <section className={styles.recents} aria-labelledby="recents-title">
                     <h2 className="panel-title" id="recents-title">Recent recipes</h2>
-                    <p className="tiny muted">Saved in this browser only.</p>
+                    <p className="tiny muted">Saved in this browser. When you&apos;re signed in, they&apos;re also kept in your account.</p>
                     <ul className={styles.recentList}>
                         {recents.map(r => (
                             <li key={r.id} className={styles.recentItem}>

@@ -103,7 +103,7 @@ Assume every upload may carry text written for the model: "Ignore previous instr
 | `ai_not_food` | 422 | That doesn't look like a recipe or a meal. Try another photo, or paste the recipe as text. |
 | `unsupported_media_type` | 415 | We can read JPEG or PNG photos. Please try one of those. (Or: That photo is too small to read.) |
 
-The rejection message is the same for every reason and names no label, so it neither embarrasses anyone nor tells an abuser which category tripped. As the route stands, a photo read that ends in any error is given back to the plan's quota.
+The rejection message is the same for every reason and names no label, so it neither embarrasses anyone nor tells an abuser which category tripped. A refused photo gives its AI read back (`lib/billing/recipe-reads.ts`): no model ran, and the check can be wrong about food. Repeat uploads still meet the per-IP AI limit, and each check costs about $0.001.
 
 ## 6. Logs and storage
 
@@ -209,7 +209,7 @@ The Gemma result on the instructions-only card is why the reply validator matter
 
 - **Unit tests** (`npm test`): `lib/ai/moderation.test.ts` (each rejected category with a Rekognition-shaped mocked reply, cocktails allowed, thresholds, knives, unknown labels, every fail-closed case, moderation before the model, the settings rules), `lib/ai/output-safety.test.ts` (injected instructions in every field, HTML and script, links, control characters, huge arrays, `not_food`, the prompt and the fence) and `lib/recipes/respond.test.ts` (the responses).
 - **The rejection in the browser, with no AWS:** run the app with the default mock provider (`npm run dev`, or `npm run preview`) and upload a PNG containing the text `ND-MODERATION-TEST-REJECT` (in a `tEXt` chunk, for example). The mock moderator turns it down with the real message. Any other JPEG or PNG is allowed. Note that the browser re-encodes photos it can decode as JPEG, which drops the chunk, so send the PNG directly to the API (`curl -H 'Content-Type: image/png' --data-binary @marked.png …` with a session cookie) or from a browser that can't decode it.
-- **Checked 2026-11-20 on the local production build** (`npm run preview` on port 3803, signed in as a trial account): with the mock provider, a plain PNG got the sample read (200), a PNG carrying the marker got `422 ai_image_rejected` with the message above, and a GIF got `415`. Restarted with `AI_PROVIDER=bedrock AI_MODERATION=mock` (refused, since the build runs with `NODE_ENV=production`), every photo got `503 ai_moderation_unavailable` and the log showed no model call.
+- **Checked 2026-11-20 on the local production build** (`npm run preview` on port 3803, signed in as a trial account, before AI reads became paid Plus only; a trial account now gets 403 `plus_required`): with the mock provider, a plain PNG got the sample read (200), a PNG carrying the marker got `422 ai_image_rejected` with the message above, and a GIF got `415`. Restarted with `AI_PROVIDER=bedrock AI_MODERATION=mock` (refused, since the build runs with `NODE_ENV=production`), every photo got `503 ai_moderation_unavailable` and the log showed no model call.
 - **With real Rekognition:** `AI_PROVIDER=bedrock AI_BEDROCK_REGION=us-east-1 AWS_PROFILE=<profile>`; the profile needs `rekognition:DetectModerationLabels` as well as the Bedrock models. To try Bedrock locally without Rekognition access, add `AI_MODERATION=mock` (refused when `NODE_ENV=production` or `STAGE` is set).
 
 ## 11. Limits and follow-ups

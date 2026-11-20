@@ -257,7 +257,7 @@ Feature work is specified in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
   - Rekognition thresholds (50%, knife rule 90%) were tuned on rendered images: re-tune from the `labels=` near misses in production logs. The injected-instruction pattern checks are English-only and a backstop.
   - Free-plan WAF: whether a rate rule can be scoped to a path (`/api/recipes/parse`, `/api/auth/*`) is unverified; one dev deploy would settle it (docs/aws).
   - Re-enable the import worker's SQS trigger and its alarms only with a real handler that enforces paid Plus and moderation.
-  - Copy: a Plus record whose cancel date has passed without a webhook says "once your Plus payment has gone through" (wrong reason; it fails closed).
+  - Self-hosting only: with `AUTH_IP_HEADERS` unset, the public per-IP limits use the left-most `X-Forwarded-For` entry, which a client controls (the AI limiter uses the right-most). AWS sets `AUTH_IP_HEADERS=cloudfront-viewer-address`, so production is fine (`lib/security/public-route.ts`, `lib/auth/http.ts`).
   - Retake docs/walkthrough recipe and account screenshots (photo panel and AI reads changed).
 
 ## P1: platform and code quality

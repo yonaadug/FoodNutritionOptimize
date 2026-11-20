@@ -19,7 +19,7 @@ const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 /** The "AI recipe reads" fact on /account. Only paid Plus has any. */
 export function aiReadsLine(plan: Pick<PlanSummary, 'plan' | 'features' | 'aiReads'>): string {
     if (plan.features.aiReads) return `${plan.aiReads.used} of ${plan.aiReads.limit} used this month`;
-    if (plan.plan === 'plus') return 'Paused until your payment goes through';
+    if (plan.plan === 'plus') return 'Paused until your subscription is active and paid again';
     if (plan.plan === 'trial') return 'Not in the trial: paid Plus only';
     return 'Part of Plus';
 }

@@ -44,9 +44,11 @@ export default function PlusActions({ initial, signedIn: signedInOnServer, billi
         status = `New accounts get ${TRIAL_DAYS} days of Plus free, with no card. AI recipe reading starts when you subscribe.`;
     } else if (plan?.plan === 'plus') {
         action = <ManageSubscriptionButton primary />;
-        status = sub?.currentPeriodEnd
-            ? sub.cancelAtPeriodEnd ? `You have Plus until ${planDate(sub.currentPeriodEnd)}.` : `You have Plus. It renews on ${planDate(sub.currentPeriodEnd)}.`
-            : 'You have Plus.';
+        status = !plan.features.aiReads
+            ? 'You have Plus, but AI reads are paused until your subscription is active and paid again. Manage subscription shows what\'s needed.'
+            : sub?.currentPeriodEnd
+                ? sub.cancelAtPeriodEnd ? `You have Plus until ${planDate(sub.currentPeriodEnd)}.` : `You have Plus. It renews on ${planDate(sub.currentPeriodEnd)}.`
+                : 'You have Plus.';
     } else if (!billingAvailable) {
         action = <button type="button" className="btn btn-primary btn-lg" disabled>Get Plus</button>;
         status = 'Billing isn\'t set up on this site yet, so upgrades are off.';

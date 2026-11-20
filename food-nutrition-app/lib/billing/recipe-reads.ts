@@ -99,7 +99,7 @@ export function aiNoteFor(reason: AiDenial | { code: 'ai_busy' }): AiReadNote {
             return { code: reason.code, upgradeUrl: PLUS_URL, message: `${UNSURE} Plus can read tricky recipes like this with AI: sign in, then choose Plus.` };
         case 'plus_required':
             return reason.details?.plan === 'plus'
-                ? { code: reason.code, upgradeUrl: '/account', message: `${UNSURE} AI reads start again once your Plus payment has gone through.` }
+                ? { code: reason.code, upgradeUrl: '/account', message: `${UNSURE} AI reads start again once your Plus subscription is active and paid again.` }
                 : { code: reason.code, upgradeUrl: PLUS_URL, message: `${UNSURE} Plus can read tricky recipes like this with AI.` };
         case 'ai_quota':
             return { code: reason.code, message: `${UNSURE} ${reason.details?.usage ? aiQuotaMessage(reason.details.usage) : 'You\'ve used this month\'s AI reads.'}` };
@@ -122,8 +122,12 @@ async function builtinResponse(conn: Connection, builtin: BuiltinRead, note: AiR
     return json(result);
 }
 
-/** The model answered, but not with a recipe we can use: a 422 (not food, refused, rejected) or a bad reply. */
-const modelSaidNo = (error: unknown) => error instanceof AiError && (error.status === 422 || error.code === 'ai_bad_output');
+/**
+ * The model answered, but not with a recipe we can use: a 422 (not food, refused) or a bad reply.
+ * A photo the moderation check refused (ai_image_rejected) never reached the model, and the check
+ * can be wrong about food, so that read is given back like any other failure.
+ */
+const modelSaidNo = (error: unknown) => error instanceof AiError && error.code !== 'ai_image_rejected' && (error.status === 422 || error.code === 'ai_bad_output');
 
 /** Errors other than the gate's are thrown (RequestError, AiError, ImageError, ApiError) for the route to answer. */
 export async function readRecipeRequest(request: Request, deps: RecipeReadDeps): Promise<Response> {

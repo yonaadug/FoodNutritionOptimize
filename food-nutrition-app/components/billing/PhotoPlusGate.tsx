@@ -47,7 +47,7 @@ export default function PhotoPlusGate({ children }: { children: React.ReactNode 
             return (
                 <div className={`${styles.gate} ${styles.gateCompact}`} data-testid="photo-payment-gate">
                     <p className={styles.gateTitle}><Icon name="alert" size={18} />AI reads are paused</p>
-                    <p className={styles.gateText}>They start again once your Plus payment has gone through. You can update your card under Manage subscription.</p>
+                    <p className={styles.gateText}>They start again once your Plus subscription is active and paid again. Manage subscription on your account page shows what&apos;s needed.</p>
                     <div className={styles.gateActions}>
                         <IntentLink href="/account" className="btn btn-primary-soft btn-sm">Go to your account</IntentLink>
                     </div>

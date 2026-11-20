@@ -328,6 +328,11 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
             await assert.rejects(readRecipeRequest(photoRequest(cookie), depsWith(s, { provider: () => down })), { code });
         }
         assert.equal(await usage(userId!), 4);
+        // A photo the moderation check refused never reached the model, and the check can be wrong
+        // about food: that read is given back too.
+        const moderated: AiProvider = { ...s.provider, async readRecipe() { throw new AiError('ai_image_rejected', 'refused by the photo check'); } };
+        await assert.rejects(readRecipeRequest(photoRequest(cookie), depsWith(s, { provider: () => moderated })), { code: 'ai_image_rejected' });
+        assert.equal(await usage(userId!), 4);
     });
 
     it('the daily AI budget still applies to Plus: a photo is a 503, unsure text falls back with a note', async () => {

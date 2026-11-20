@@ -46,7 +46,7 @@ export const PLUS_FOR_AI = `Reading recipes from photos uses AI, which is part o
 export const TRIAL_NO_AI = `Your trial includes the week planner and the rest of Plus, but not AI reads. Reading recipes from photos needs a paid Plus subscription (${PRICE}). `
     + `See ${PLUS_URL}. You can still paste the recipe as text, free.`;
 
-export const PAYMENT_FOR_AI = 'AI reads start again once your Plus payment has gone through. To update your card, open Manage subscription on your account page. '
+export const PAYMENT_FOR_AI = 'AI reads are paused until your Plus subscription is active and paid again. Manage subscription on your account page shows what\'s needed. '
     + 'You can still paste the recipe as text, free.';
 
 /** Who is asking and whether their plan includes AI. Reserves nothing. `deps` is null when accounts can't be loaded on this server. */

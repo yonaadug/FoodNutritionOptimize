@@ -8,9 +8,11 @@
  *
  * NutritionDictionary stack (one per stage, each in its own account):
  *   CloudFront (flat-rate Free plan + WAF, custom domain, OAC)
- *     -> Lambda "web" (Next.js standalone in an arm64 container via Lambda Web Adapter)
+ *     -> Lambda "web" (Next.js standalone in an arm64 container via Lambda Web Adapter;
+ *        the only function allowed AI: Rekognition photo moderation, then Bedrock)
  *     -> Lambda "stripe-webhook" (same image, public URL, only /api/stripe/webhook routes to it)
- *   DynamoDB single table (accounts, history) · S3 uploads (1 day) · SQS imports + DLQ + worker
+ *   DynamoDB single table (accounts, history) · S3 uploads, SQS imports + DLQ + worker:
+ *   placeholders for URL imports, disconnected and without AI (see "AI worker")
  *   Sign-in: Better Auth in the web function (email links via SES, plus Google). No Cognito.
  *   Secrets: SSM SecureString, read at cold start by the image's start script (lambda-secrets/).
  *   Guardrails: alarms, AWS Budget (80% / 100% email, 150% kill switch), reserved concurrency.
@@ -68,8 +70,37 @@ export interface NutritionDictionaryStackProps extends StackProps {
   flatRatePlan: boolean;
 }
 
-/** Retention for every log group in the stack (docs/DECISIONS.md: logs kept 14 days). */
-const LOG_RETENTION = logs.RetentionDays.TWO_WEEKS;
+/**
+ * Retention for every log group in the stack. Prod keeps 14 days (docs/DECISIONS.md; the
+ * privacy policy relies on it). Dev holds only test traffic, so 7 days is enough.
+ */
+const logRetention = (stage: 'dev' | 'prod') => stage === 'prod' ? logs.RetentionDays.TWO_WEEKS : logs.RetentionDays.ONE_WEEK;
+
+/**
+ * The DynamoDB calls the app makes (food-nutrition-app/lib/user-store/dynamo-table.ts):
+ * single items, Query on the table and its indexes, and batch writes (account deletion).
+ * ConditionCheckItem and BatchGetItem cover transactions and batch reads the app may add.
+ * Deliberately left out: Scan and PartiQL (reading the whole table is never needed, and
+ * is what a hijacked function would use to copy every account), DescribeTable, streams.
+ */
+const TABLE_ACTIONS = [
+  'dynamodb:GetItem',
+  'dynamodb:BatchGetItem',
+  'dynamodb:Query',
+  'dynamodb:PutItem',
+  'dynamodb:UpdateItem',
+  'dynamodb:DeleteItem',
+  'dynamodb:BatchWriteItem',
+  'dynamodb:ConditionCheckItem',
+];
+
+/** What the kill switch denies the web role: every paid AI call, photo moderation included. */
+const KILL_SWITCH_DENY = [
+  'bedrock:InvokeModel',
+  'bedrock:InvokeModelWithResponseStream',
+  'bedrock-mantle:CreateInference',
+  'rekognition:DetectModerationLabels',
+];
 
 export class NutritionDictionaryStack extends Stack {
   constructor(scope: Construct, id: string, props: NutritionDictionaryStackProps) {
@@ -80,7 +111,7 @@ export class NutritionDictionaryStack extends Stack {
     const workersDir = path.join(__dirname, '../workers');
     const paramPrefix = `/nutrition-dictionary/${props.stage}`;
     const siteUrl = `https://${props.siteDomain}`;
-    const logGroup = (id: string) => new logs.LogGroup(this, id, { retention: LOG_RETENTION, removalPolicy: RemovalPolicy.DESTROY });
+    const logGroup = (id: string) => new logs.LogGroup(this, id, { retention: logRetention(props.stage), removalPolicy: RemovalPolicy.DESTROY });
 
     // ---------------------------------------------------------------- alerts
     const alerts = new sns.Topic(this, 'Alerts', { displayName: `NutritionDictionary ${props.stage} alerts` });
@@ -113,7 +144,13 @@ export class NutritionDictionaryStack extends Stack {
       partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
       billing: dynamodb.Billing.onDemand(),
-      timeToLiveAttribute: 'expiresAt', // sessions, sign-in tokens, rate-limit counters
+      // Encryption at rest: DynamoDB always encrypts, by default with a key it owns, which is
+      // free. Left at that default on purpose: a KMS key (AWS-managed or our own) bills per
+      // request, and spelling the default out (SSEEnabled: false) would send an UpdateTable to
+      // a live table for no change.
+      // Sessions, sign-in tokens, rate-limit counters, AI usage counters, Stripe event ids
+      // (lib/user-store/table.ts). DynamoDB deletes expired items for free.
+      timeToLiveAttribute: 'expiresAt',
       // 35-day point-in-time recovery in prod ($0.20/GB-month). The privacy policy says a
       // deleted account can remain in these backups for up to 35 days.
       pointInTimeRecoverySpecification: isProd
@@ -136,26 +173,30 @@ export class NutritionDictionaryStack extends Stack {
     });
 
     // --------------------------------------------------------------- uploads
-    const uploads = new s3.Bucket(this, 'Uploads', {
+    // For the planned URL-import queue. Nothing writes here today: photos go from the
+    // request straight to moderation and Bedrock and are never stored (docs/DECISIONS.md,
+    // "Data"). So no function can write to it and browsers get no CORS. When imports land,
+    // grant the web function s3:PutObject only after its paid-Plus check, and add a CORS
+    // rule for PUT from siteUrl with Content-Type only.
+    new s3.Bucket(this, 'Uploads', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      objectOwnership: s3.ObjectOwnership.BUCKET_OWNER_ENFORCED, // no ACLs, so nothing can be made public by one
       enforceSSL: true,
+      minimumTLSVersion: 1.2,
       encryption: s3.BucketEncryption.S3_MANAGED,
-      lifecycleRules: [{ expiration: Duration.days(1), abortIncompleteMultipartUploadAfter: Duration.days(1) }], // photos are transient
-      cors: [{
-        allowedMethods: [s3.HttpMethods.POST, s3.HttpMethods.PUT],
-        allowedOrigins: [siteUrl],
-        allowedHeaders: ['*'],
-        maxAge: 3000,
-      }],
+      lifecycleRules: [{ expiration: Duration.days(1), abortIncompleteMultipartUploadAfter: Duration.days(1) }], // anything uploaded is transient
       removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: !isProd,
     });
 
     // ----------------------------------------------------------------- queue
-    const importsDlq = new sqs.Queue(this, 'ImportsDLQ', { retentionPeriod: Duration.days(14) });
+    // Also for URL imports, also unused: no function may send to it (see the AI worker).
+    const importsDlq = new sqs.Queue(this, 'ImportsDLQ', { retentionPeriod: Duration.days(14), encryption: sqs.QueueEncryption.SQS_MANAGED, enforceSSL: true });
     const imports = new sqs.Queue(this, 'Imports', {
       visibilityTimeout: Duration.seconds(180), // >= 3x worker timeout
       deadLetterQueue: { queue: importsDlq, maxReceiveCount: 3 },
+      encryption: sqs.QueueEncryption.SQS_MANAGED,
+      enforceSSL: true,
     });
 
     // ------------------------------------------------------- recipe AI (Bedrock)
@@ -170,6 +211,10 @@ export class NutritionDictionaryStack extends Stack {
     // No escalation model and no Claude. To switch back to Claude, set the AI_*
     // models below and grant its profiles (docs/BEDROCK_SETUP.md §5).
     // Pasted text the built-in reader is sure of never reaches Bedrock.
+    // Owner decision 2026-11-20: only a paid Plus account reaches Bedrock (signed-out,
+    // free and trial accounts never do), and every photo passes Rekognition image
+    // moderation first. The app enforces both; IAM can't see who is asking, so these
+    // grants exist only on the web function, which runs those checks.
     const recipeModels = {
       main: 'google.gemma-3-27b-it',
       fallback: 'amazon.nova-lite-v1:0',
@@ -258,16 +303,16 @@ export class NutritionDictionaryStack extends Stack {
         // Per instance. With reserved concurrency as the instance cap, the AWS Budget and
         // its kill switch are the account-wide backstop.
         AI_DAILY_BUDGET_USD: String(props.aiDailyBudgetUsd),
-
-        // Not used by the app yet (photo uploads and imports go through the web function today).
-        UPLOADS_BUCKET: uploads.bucketName,
-        IMPORTS_QUEUE_URL: imports.queueUrl,
       },
       logGroup: webLogs,
     });
-    table.grantReadWriteData(web);
-    uploads.grantPut(web); // presigned POST is signed with the function's role
-    imports.grantSendMessages(web);
+    // The table and its two indexes, with only the calls the app makes (TABLE_ACTIONS).
+    const grantTable = (fn: lambda.IFunction) => fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: TABLE_ACTIONS,
+      resources: [table.tableArn, `${table.tableArn}/index/*`],
+    }));
+    grantTable(web);
+    // No S3 or SQS: the uploads bucket and imports queue are unused (see "uploads").
     grantSecrets(web, webSecrets);
     // Sign-in emails: only from this stage's domain identity.
     const sesIdentityArn = (name: string) => `arn:aws:ses:${this.region}:${this.account}:identity/${name}`;
@@ -307,6 +352,17 @@ export class NutritionDictionaryStack extends Stack {
       resources: fallbackProfileRegions.map(r => recipeModelArn(r, recipeModels.fallback)),
       conditions: { StringEquals: { 'bedrock:InferenceProfileArn': recipeProfileArn(recipeModels.fallback) } },
     }));
+    // Photo moderation before any photo reaches Bedrock: rejects nudity, sexual and other
+    // unsafe content ($0.001 per image). The Service Authorization Reference lists only one
+    // resource type for this action, `projectversion`, which is a Custom Moderation adapter.
+    // The stock model has no ARN, so the resource must be "*". This app passes image bytes,
+    // never an S3 object (the role can't read S3 anyway), and calls only this region.
+    web.addToRolePolicy(new iam.PolicyStatement({
+      sid: 'PhotoModeration',
+      actions: ['rekognition:DetectModerationLabels'],
+      resources: ['*'],
+      conditions: { StringEquals: { 'aws:RequestedRegion': this.region } },
+    }));
 
     // Function URL protected by CloudFront OAC (AuthType AWS_IAM). With OAC, a browser
     // POST/PUT must carry `x-amz-content-sha256` (the body's SHA-256), because Lambda
@@ -335,10 +391,14 @@ export class NutritionDictionaryStack extends Stack {
         DYNAMODB_TABLE: table.tableName,
         NEXT_PUBLIC_SITE_URL: siteUrl,
         STRIPE_MODE: stripeMode,
+        // Its URL is public and skips CloudFront's firewall. The app is asked to answer only
+        // /api/stripe/webhook when this is set (until it does, everything else on this URL
+        // fails for lack of AUTH_SECRET, Bedrock and SES, and AI_PROVIDER is unset, so mock).
+        APP_ROLE: 'stripe-webhook',
       },
       logGroup: logGroup('StripeWebhookLogs'),
     });
-    table.grantReadWriteData(stripeWebhook);
+    grantTable(stripeWebhook);
     grantSecrets(stripeWebhook, webhookSecrets);
     const webhookUrl = stripeWebhook.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
     const webhookOrigin = new origins.FunctionUrlOrigin(webhookUrl);
@@ -366,6 +426,15 @@ export class NutritionDictionaryStack extends Stack {
     // subscription tier". So: one plain per-IP rate limit, which Free includes. The plan
     // itself adds its baseline protections. Outside a plan, this ACL would cost about
     // $6/month, so it exists only together with the subscription below.
+    //
+    // No stricter per-path limits for /api/recipes/parse or /api/auth/* (checked 2026-11-20).
+    // A rate rule limited to some paths needs a scope-down statement. AWS's plan table gives
+    // Free 5 rules with "IP-based rate limiting" and geo blocking, but header filtering only
+    // from Pro and regex matching only from Business. Other projects that added a URI-path
+    // scope-down to a Free-plan rate rule were refused with WAFFeatureNotIncludedInPricingPlan,
+    // and CloudFormation rolls back the whole stack update when that happens. Pro ($15/month)
+    // allows them. Until then the app's own limits cover those paths: sign-in per IP and per
+    // address, and AI reads per account, behind the paid-Plus check (docs/DEPLOY.md, "Abuse").
     const webAcl = props.flatRatePlan ? new wafv2.CfnWebACL(this, 'WebAcl', {
       name: `nutrition-dictionary-${props.stage}`,
       scope: 'CLOUDFRONT',
@@ -457,6 +526,16 @@ export class NutritionDictionaryStack extends Stack {
     }
 
     // ------------------------------------------------------------ AI worker
+    // A PLACEHOLDER for URL imports (workers/import.ts logs and drops each message). Locked
+    // down until a real handler exists (reviewed 2026-11-20):
+    //  - no AI: no Bedrock, Rekognition or Claude permission. It used to hold
+    //    aws-external-anthropic:* on "*", an AI path that skipped the app's paid-Plus check;
+    //  - nothing can reach it: no function may send to the queue, and the queue trigger is
+    //    off, so Lambda isn't long-polling an empty queue around the clock;
+    //  - no data: no table or bucket access.
+    // A real worker must get AI only for jobs the web function queued after its own paid-Plus
+    // check and photo moderation, re-check the account's plan and quota before every AI call,
+    // and get grants as narrow as the web function's. Then turn the trigger on.
     const aiEnabledParam = new ssm.StringParameter(this, 'AiEnabled', {
       parameterName: `${paramPrefix}/ai-enabled`,
       stringValue: 'true',
@@ -465,37 +544,20 @@ export class NutritionDictionaryStack extends Stack {
       entry: path.join(workersDir, 'import.ts'),
       runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
-      memorySize: 512,
+      memorySize: 256,
       timeout: Duration.seconds(60),
-      reservedConcurrentExecutions: isProd ? 2 : undefined, // prod: hard ceiling on concurrent Claude calls
-      environment: {
-        STAGE: props.stage,
-        DYNAMODB_TABLE: table.tableName,
-        UPLOADS_BUCKET: uploads.bucketName,
-        AI_ENABLED_PARAM: aiEnabledParam.parameterName,
-        // Claude Platform on AWS (SigV4 via this role): region + workspace id are required by the SDK.
-        ANTHROPIC_AWS_WORKSPACE_ID: 'REPLACE_ME',
-        MODEL_PRIMARY: 'claude-haiku-5-5',
-        MODEL_ESCALATION: 'claude-sonnet-5-5',
-      },
+      reservedConcurrentExecutions: isProd ? 2 : undefined, // prod: hard ceiling once it does real work
+      environment: { STAGE: props.stage },
       bundling: { minify: true, sourceMap: true },
       logGroup: logGroup('AiWorkerLogs'),
     });
-    aiWorker.addEventSource(new SqsEventSource(imports, { batchSize: 1, maxConcurrency: 2 }));
-    table.grantReadWriteData(aiWorker);
-    uploads.grantRead(aiWorker);
-    aiEnabledParam.grantRead(aiWorker);
-    // TODO(verify): exact IAM action names/resources for Claude Platform on AWS
-    // (service prefix appears as "aws-external-anthropic"; scope to your workspace ARN once known).
-    aiWorker.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['aws-external-anthropic:*'],
-      resources: ['*'],
-    }));
+    aiWorker.addEventSource(new SqsEventSource(imports, { batchSize: 1, maxConcurrency: 2, enabled: false }));
 
     // --------------------------------------------------------- kill switch
     // Fired by the budget at 150%. Turns AI off and leaves the site up:
-    //  - adds an explicit Deny on Bedrock to the web role, so /recipes says the reader
-    //    isn't available (the built-in reader for pasted text keeps working);
+    //  - adds an explicit Deny on Bedrock and photo moderation (Rekognition) to the web role,
+    //    so /recipes says the reader isn't available (the built-in reader for pasted text
+    //    keeps working) and no photo is moderated, or billed, for a read that can't happen;
     //  - sets the ai-enabled flag to false and the worker's concurrency to 0.
     // Undo: docs/DEPLOY.md, "Turn AI back on".
     const killSwitch = new lambda.Function(this, 'KillSwitch', {
@@ -513,7 +575,7 @@ export class NutritionDictionaryStack extends Stack {
           console.log(JSON.stringify({ msg: 'kill-switch fired', event }));
           await new IAMClient({}).send(new PutRolePolicyCommand({
             RoleName: process.env.WEB_ROLE, PolicyName: 'ai-kill-switch',
-            PolicyDocument: JSON.stringify({ Version: '2012-10-17', Statement: [{ Effect: 'Deny', Action: ['bedrock:InvokeModel', 'bedrock-mantle:CreateInference'], Resource: '*' }] }),
+            PolicyDocument: JSON.stringify({ Version: '2012-10-17', Statement: [{ Effect: 'Deny', Action: ${JSON.stringify(KILL_SWITCH_DENY)}, Resource: '*' }] }),
           }));
           await new SSMClient({}).send(new PutParameterCommand({ Name: process.env.PARAM, Value: 'false', Type: 'String', Overwrite: true }));
           await new LambdaClient({}).send(new PutFunctionConcurrencyCommand({ FunctionName: process.env.WORKER, ReservedConcurrentExecutions: 0 }));
@@ -539,7 +601,9 @@ export class NutritionDictionaryStack extends Stack {
     if (props.alertEmail) killTopic.addSubscription(new subs.EmailSubscription(props.alertEmail));
 
     // ------------------------------------------------------------ alarms (≤10 free)
-    // Only prod's alarms email. Dev's still change state in the console, but testing trips
+    // CloudWatch's free tier is 10 alarm metrics per account, counting each metric inside a
+    // math expression. Prod uses 10 (6 alarms here + 3 email alarms, one of them 2 metrics),
+    // dev uses 7. An 11th costs $0.10/month. Only prod's alarms email. Dev's still change state in the console, but testing trips
     // them (dev's account runs 10 Lambdas at once, so one test run throttles), and the
     // owner asked for no dev alarm email, 2026-11-15. Dev's budget alerts still email.
     const alarm = (id: string, metric: cw.IMetric, threshold: number, periods = 1) => {
@@ -559,8 +623,9 @@ export class NutritionDictionaryStack extends Stack {
     }), 5);
     alarm('WebThrottles', web.metricThrottles({ period: Duration.minutes(5) }), 0);
     alarm('WebP95', web.metricDuration({ statistic: 'p95', period: Duration.minutes(5) }), 3000, 3);
-    alarm('WorkerErrors', aiWorker.metricErrors({ period: Duration.minutes(15) }), 3);
-    alarm('ImportsDlq', importsDlq.metricApproximateNumberOfMessagesVisible({ period: Duration.minutes(5) }), 0);
+    // No WorkerErrors or ImportsDlq alarm while the import worker is a disconnected
+    // placeholder (see "AI worker"): they couldn't fire, and dropping them keeps prod at
+    // exactly the 10 free alarm metrics (DdbThrottles counts as 2). Add them back with it.
     alarm('WebhookErrors', stripeWebhook.metricErrors({ period: Duration.minutes(5) }), 0);
     alarm('DdbThrottles', new cw.MathExpression({
       expression: 'r + w',

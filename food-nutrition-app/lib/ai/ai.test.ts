@@ -13,7 +13,7 @@ import { baseModelId, estimateCostUsd, logAiCall } from './cost';
 import { PLATED_MEAL_MAX_CONFIDENCE, RECORD_RECIPE_TOOL, RECORD_RECIPE_TOOL_DEF, validateChoices, validateRecipeOutput } from './schema';
 import { clientIp, overDailyBudget, RateLimiter, recordSpend, resetLimits } from './rate-limit';
 import { boxDownscale, fitWithin, imageTokenEstimate, ImageError, MAX_EDGE_PX, MAX_MODEL_IMAGE_BYTES, prepareImage, sniffImage, stripJpegMetadata } from './image';
-import { AiError } from './types';
+import { AiError, InvalidReplyError } from './types';
 
 const record = (input: unknown): ClaudeMessage => ({
     content: [{ type: 'tool_use', name: RECORD_RECIPE_TOOL, input }],
@@ -481,6 +481,7 @@ describe('re-rank', () => {
 
 describe('validateRecipeOutput', () => {
     const ing = (o: object) => validateRecipeOutput({ ...GOOD, ingredients: [{ name: 'x', quantity: 1, unit: null, preparation: null, notes: null, confidence: 0.5, ...o }] }).ingredients;
+    const malformed = (e: AiError) => e instanceof InvalidReplyError && e.code === 'ai_bad_output';
 
     it('normalises units and keeps unknown ones visible', () => {
         assert.equal(ing({ unit: 'Tablespoons' })[0].unit, 'tbsp');
@@ -488,21 +489,49 @@ describe('validateRecipeOutput', () => {
         assert.equal(u.unit, null);
         assert.equal(u.notes, 'soft; knob');
     });
-    it('rejects bad numbers', () => {
-        for (const q of [-1, 0, NaN, Infinity, '2', 1e9]) assert.equal(ing({ quantity: q })[0].quantity, null);
+    it('drops amounts out of range, and reads a plain decimal string', () => {
+        for (const q of [-1, 0, NaN, Infinity, 1e9, 100_001]) assert.equal(ing({ quantity: q })[0].quantity, null, String(q));
+        assert.equal(ing({ quantity: '2' })[0].quantity, 2);
+        assert.equal(ing({ quantity: '1.5' })[0].quantity, 1.5);
+        assert.equal(ing({ quantity: undefined })[0].quantity, null);
+    });
+    it('rejects the whole reply when a field has the wrong type', () => {
+        for (const q of ['two', '1/2', '1e9', {}, [], true]) assert.throws(() => ing({ quantity: q }), malformed, JSON.stringify(q));
+        for (const name of [42, { text: 'egg' }, ['egg']]) assert.throws(() => ing({ name }), malformed);
+        assert.throws(() => ing({ unit: 1 }), malformed);
+        assert.throws(() => ing({ notes: { evil: true } }), malformed);
+        assert.throws(() => ing({ confidence: 'high' }), malformed);
+        assert.throws(() => validateRecipeOutput({ ...GOOD, ingredients: ['2 eggs'] }), malformed);
+        assert.throws(() => validateRecipeOutput({ ...GOOD, title: ['x'] }), malformed);
+        assert.throws(() => validateRecipeOutput({ ...GOOD, warnings: 'x' }), malformed);
+        assert.throws(() => validateRecipeOutput({ ...GOOD, servings: 'four' }), malformed);
+    });
+    it('rejects an unknown or missing kind', () => {
+        for (const kind of [undefined, 'dessert', 'RECIPE', 1, null]) assert.throws(() => validateRecipeOutput({ ...GOOD, kind }), malformed, String(kind));
+        assert.throws(() => validateRecipeOutput([GOOD]), malformed);
     });
     it('clamps confidence and defaults a missing one', () => {
         assert.equal(ing({ confidence: 7 })[0].confidence, 1);
         assert.equal(ing({ confidence: -1 })[0].confidence, 0);
-        assert.equal(ing({ confidence: 'high' })[0].confidence, 0.5);
+        assert.equal(ing({ confidence: undefined })[0].confidence, 0.5);
+        assert.equal(ing({ confidence: null })[0].confidence, 0.5);
     });
-    it('drops rows with no name and caps the list', () => {
+    it('drops rows with no name, and refuses a list longer than a recipe can be', () => {
         assert.equal(ing({ name: '  ' }).length, 0);
-        const many = Array.from({ length: 200 }, (_, i) => ({ name: `f${i}`, quantity: 1, unit: null, preparation: null, notes: null, confidence: 1 }));
-        assert.equal(validateRecipeOutput({ ...GOOD, ingredients: many }).ingredients.length, 60);
+        assert.equal(ing({ name: null }).length, 0);
+        const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `f${i}`, quantity: 1, unit: null, preparation: null, notes: null, confidence: 1 }));
+        assert.equal(validateRecipeOutput({ ...GOOD, ingredients: rows(60) }).ingredients.length, 60);
+        for (const n of [61, 200, 100_000]) {
+            // Not InvalidReplyError: no other model is asked to read it again.
+            assert.throws(() => validateRecipeOutput({ ...GOOD, ingredients: rows(n) }), (e: AiError) => e.code === 'ai_bad_output' && !(e instanceof InvalidReplyError) && /60/.test(e.message));
+        }
     });
-    it('caps text length', () => {
+    it('caps text length and the number of warnings', () => {
         assert.ok(ing({ name: 'a'.repeat(5000) })[0].name.length <= 120);
+        assert.ok(ing({ notes: 'b'.repeat(5000) })[0].notes!.length <= 200);
+        assert.ok(validateRecipeOutput({ ...GOOD, title: 'c'.repeat(5000) }).title.length <= 120);
+        assert.equal(validateRecipeOutput({ ...GOOD, warnings: Array.from({ length: 12 }, (_, i) => `w${i}`) }).warnings!.length, 5);
+        assert.throws(() => validateRecipeOutput({ ...GOOD, warnings: Array.from({ length: 21 }, (_, i) => `w${i}`) }), malformed);
     });
     it('caps confidence on plated meals, whatever the model says', () => {
         const r = validateRecipeOutput({ ...GOOD, kind: 'plated_meal', ingredients: [{ name: 'rice', quantity: 200, unit: 'g', preparation: null, notes: null, confidence: 0.99 }] });
@@ -515,7 +544,8 @@ describe('validateRecipeOutput', () => {
         assert.throws(() => validateRecipeOutput({ kind: 'recipe' }), (e: AiError) => e.code === 'ai_bad_output');
     });
     it('rejects silly servings', () => {
-        for (const s of [0, -1, 500, '4']) assert.equal(validateRecipeOutput({ ...GOOD, servings: s }).servings, null);
+        for (const s of [0, -1, 500, null, undefined]) assert.equal(validateRecipeOutput({ ...GOOD, servings: s }).servings, null);
+        assert.equal(validateRecipeOutput({ ...GOOD, servings: '4' }).servings, 4);
     });
 });
 
@@ -724,6 +754,36 @@ describe('images', () => {
         const avif = new Uint8Array(32);
         avif.set(new TextEncoder().encode('\0\0\0\x18ftypmif1'));
         await assert.rejects(prepareImage(avif), (e: ImageError) => e.status === 415 && /HEIC/.test(e.message));
+    });
+    it('accepts only JPEG and PNG, the formats image moderation reads', async () => {
+        const gif = new Uint8Array(64);
+        gif.set(new TextEncoder().encode('GIF89a'));
+        new DataView(gif.buffer).setUint16(6, 300, true);
+        new DataView(gif.buffer).setUint16(8, 200, true);
+        const webp = new Uint8Array(64);
+        webp.set(new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8X'));
+        webp.set([99, 0, 0, 49, 0, 0], 24);
+        for (const b of [gif, webp]) {
+            await assert.rejects(prepareImage(b), (e: ImageError) => e.status === 415 && /JPEG or PNG/.test(e.message));
+        }
+        assert.equal((await prepareImage(pngHeader(640, 480))).mediaType, 'image/png');
+        assert.equal((await prepareImage(makeJpeg(64, 48))).mediaType, 'image/jpeg');
+    });
+    it('turns away an animated PNG: only its first frame would be moderated', async () => {
+        const chunk = (type: string, data: number[]) => {
+            const b = Buffer.alloc(12 + data.length);
+            b.writeUInt32BE(data.length, 0);
+            b.write(type, 4, 'latin1');
+            Buffer.from(data).copy(b, 8);
+            return b;
+        };
+        const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        const ihdr = chunk('IHDR', [0, 0, 1, 0x90, 0, 0, 1, 0x2c, 8, 6, 0, 0, 0]);
+        const animated = new Uint8Array(Buffer.concat([sig, ihdr, chunk('tEXt', [0x61]), chunk('acTL', [0, 0, 0, 2, 0, 0, 0, 0]), chunk('IDAT', [0]), chunk('IEND', [])]));
+        await assert.rejects(prepareImage(animated), (e: ImageError) => e.status === 415 && /JPEG or PNG/.test(e.message));
+        // A plain PNG with the same chunks but no animation is fine.
+        const still = new Uint8Array(Buffer.concat([sig, ihdr, chunk('tEXt', [0x61]), chunk('IDAT', [0]), chunk('IEND', [])]));
+        assert.equal((await prepareImage(still)).mediaType, 'image/png');
     });
     it('removes EXIF from a JPEG and keeps it decodable', () => {
         const j = withExif(makeJpeg(32, 32));

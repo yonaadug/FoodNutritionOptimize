@@ -25,7 +25,7 @@
  * user checks every ingredient.
  */
 import type { Reranker } from '../recipes/analyze';
-import { AiError, InvalidReplyError, type AiProvider, type AiResult, type RecipeInput, type Unavailability } from './types';
+import { AiError, InvalidReplyError, type AiProvider, type AiResult, type ReadOptions, type RecipeInput, type Unavailability } from './types';
 
 /** How long to skip a model the account can't use. Long enough to save the round trip, short enough to notice a fix. */
 export const ACCESS_COOLDOWN_MS = 10 * 60_000;
@@ -67,9 +67,11 @@ export function createRoutedProvider({
 
     const cooling = (p: AiProvider) => (coolingUntil.get(p) ?? 0) > now();
 
-    async function readRecipe(input: RecipeInput, options: { signal?: AbortSignal } = {}): Promise<AiResult> {
+    async function readRecipe(input: RecipeInput, options: ReadOptions = {}): Promise<AiResult> {
         const { signal } = options;
-        const deadline = now() + deadlineMs;
+        // A caller that already spent part of the read (image moderation) passes what is left.
+        const budget = typeof options.budgetMs === 'number' && options.budgetMs >= 0 ? options.budgetMs : Infinity;
+        const deadline = now() + Math.min(deadlineMs, budget);
 
         /** Whether another model may take over after this failure. Never once the caller has given up. */
         const mayFallBack = (e: unknown) => !signal?.aborted && (unavailability(e) !== null || timedOut(e));

@@ -21,6 +21,14 @@
  * And AI_BUILTIN_TEXT=off sends all pasted text to AI instead of trying the
  * built-in reader first (lib/recipes/confidence.ts).
  *
+ * Every photo is moderated before any model sees it (lib/ai/moderation.ts,
+ * docs/IMAGE_SAFETY.md): the provider returned here is wrapped so that a photo
+ * Amazon Rekognition turns down, or one that couldn't be checked, is never sent.
+ *   AI_MODERATION            rekognition (the default for a real provider), or mock
+ *                            for local runs only; anything else turns photos away
+ *   AI_MODERATION_REGION     defaults to the Bedrock region
+ *   AI_MODERATION_TIMEOUT_MS the Rekognition call, its retry included (3 s)
+ *
  * Using a paid provider is always an explicit choice: leaving AI_PROVIDER unset
  * never spends money, even if credentials happen to be in the environment. If a
  * paid provider is selected without its settings, the app falls back to mock and
@@ -31,6 +39,7 @@
 import { createClaudeProvider, type ClaudeMessage, type ClaudeRequest, type ClaudeSend } from './claude';
 import { createMockProvider } from './mock';
 import { createConverseProvider, converseSend } from './converse';
+import { createModeratedProvider, createModerator } from './moderation';
 import { recordSpend } from './rate-limit';
 import { createRoutedProvider } from './router';
 import { AiError, type AiProvider } from './types';
@@ -333,11 +342,16 @@ type GlobalWithProvider = typeof globalThis & { [cacheKey]?: { provider: AiProvi
 export function createProvider(env: Env = process.env): { provider: AiProvider; fallbackReason: string | null } {
     const choice = chooseProvider(env);
     if (choice.fallbackReason) console.warn(`[ai] using the mock provider: ${choice.fallbackReason}`);
-    if (choice.provider === 'mock') return { provider: createMockProvider(), fallbackReason: choice.fallbackReason };
+    const times = readTimeouts(env);
+    const moderated = (provider: AiProvider) => createModeratedProvider(
+        provider,
+        createModerator(env, { providerIsMock: provider.name === 'mock', onSpend: recordSpend }),
+        { deadlineMs: times.deadlineMs },
+    );
+    if (choice.provider === 'mock') return { provider: moderated(createMockProvider()), fallbackReason: choice.fallbackReason };
 
     const rerank = env.AI_RERANK === '1' || env.AI_RERANK === 'true';
     const { maxRetries } = clientOptions(env);
-    const times = readTimeouts(env);
     const build = (model: string | null, withRerank: boolean, timeoutMs: number): AiProvider | null => {
         if (!model) return null;
         if (choice.provider === 'anthropic') {
@@ -352,12 +366,13 @@ export function createProvider(env: Env = process.env): { provider: AiProvider; 
     const escalation = build(choice.escalationModel, false, times.primaryMs);
     const fallback = build(choice.fallbackModel, false, times.fallbackMs);
     // Always routed, even with one tier, so the time limits apply.
-    const provider = createRoutedProvider({
+    const routed = createRoutedProvider({
         primary, escalation, fallback,
         timeouts: { primary: times.primaryMs, escalation: times.primaryMs, fallback: times.fallbackMs },
         deadlineMs: times.deadlineMs,
     });
-    return { provider, fallbackReason: null };
+    // Moderation wraps the router, so it runs once per photo, whichever model then reads it.
+    return { provider: moderated(routed), fallbackReason: null };
 }
 
 /** The process-wide provider. */

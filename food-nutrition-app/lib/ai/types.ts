@@ -12,6 +12,11 @@ export type RecipeInput =
     | { kind: 'text'; text: string }
     | { kind: 'image'; base64: string; mediaType: ImageMediaType };
 
+/**
+ * What a provider can be sent. Uploads are only ever JPEG or PNG (lib/ai/image.ts
+ * prepareImage), the two formats the image moderator reads (lib/ai/moderation.ts);
+ * WebP and GIF stay in the type for the model clients' format tables.
+ */
 export type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
 
 export interface AiUsage {
@@ -29,11 +34,21 @@ export interface AiResult {
     model?: string | null;
 }
 
+export interface ReadOptions {
+    signal?: AbortSignal;
+    /**
+     * The most the model calls may take, in ms, when something before them (image
+     * moderation) has already used part of the read's deadline. The router holds
+     * the read to the smaller of this and its own deadline (lib/ai/router.ts).
+     */
+    budgetMs?: number;
+}
+
 export interface AiProvider {
     name: ProviderName;
     /** Model id as sent to the provider; null for the mock provider. */
     model: string | null;
-    readRecipe(input: RecipeInput, options?: { signal?: AbortSignal }): Promise<AiResult>;
+    readRecipe(input: RecipeInput, options?: ReadOptions): Promise<AiResult>;
     /** Optional LLM re-rank of low-confidence matches. Absent when the provider can't (mock) or AI_RERANK is off. */
     rerank?: Reranker;
 }
@@ -44,7 +59,11 @@ export type AiErrorCode =
     | 'ai_refused'
     | 'ai_bad_output'
     | 'ai_unavailable'
-    | 'ai_not_food';
+    | 'ai_not_food'
+    /** Image moderation turned the photo down (lib/ai/moderation.ts). */
+    | 'ai_image_rejected'
+    /** Image moderation couldn't run, so the photo wasn't read (it fails closed). */
+    | 'ai_moderation_unavailable';
 
 const HTTP_STATUS: Record<AiErrorCode, number> = {
     ai_timeout: 504,
@@ -53,6 +72,8 @@ const HTTP_STATUS: Record<AiErrorCode, number> = {
     ai_bad_output: 502,
     ai_unavailable: 503,
     ai_not_food: 422,
+    ai_image_rejected: 422,
+    ai_moderation_unavailable: 503,
 };
 
 /**

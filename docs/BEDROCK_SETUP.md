@@ -276,6 +276,8 @@ Then open http://127.0.0.1:3680/recipes and use **Upload a photo**.
 | `504 ai_timeout` | Both models ran out of time, or the read hit its 23 s deadline. On a first Claude call it's the schema compile: see above |
 | `502 ai_bad_output` | The models replied, but the replies were rejected. Look at `lib/ai/schema.ts` |
 | `415` mentioning HEIC | An iPhone HEIC photo from a non-Safari browser. Send a JPEG |
+| `[moderation] … decision=error error=AccessDeniedException` | The profile can't call Rekognition. Grant `rekognition:DetectModerationLabels`, or add `AI_MODERATION=mock` for a local run ([IMAGE_SAFETY.md](IMAGE_SAFETY.md#10-testing-locally)) |
+| `422 ai_image_rejected` | Moderation turned the photo away. The `[moderation]` log line names the labels |
 
 ## 5. Working on AWS
 
@@ -334,6 +336,8 @@ Replace `ACCOUNT_ID`:
 
 The CDK example does exactly this. Neither model needs a Marketplace agreement.
 
+**Image moderation** also needs `rekognition:DetectModerationLabels` on the same role, with `"Resource": "*"` (the action has no resource-level permissions). Without it every photo is turned away and the log says `decision=error error=AccessDeniedException. The web role needs rekognition:DetectModerationLabels`. See [IMAGE_SAFETY.md §8](IMAGE_SAFETY.md#8-iam-and-cost).
+
 **To switch back to Claude,** add the same pair of profile statements for `us.anthropic.claude-haiku-5-5` (and `us.anthropic.claude-sonnet-5-5` for escalation): the profile ARN, and `anthropic.claude-haiku-5-5` in us-east-1, us-east-2 and us-west-2 under the same `bedrock:InferenceProfileArn` condition. Then set `AI_MODEL` (and `AI_ESCALATION_MODEL`) in the stack. Remove the Gemma statement if nothing uses it any more.
 
 **For a `global.` Claude profile instead:**
@@ -372,6 +376,8 @@ These are also in [`.env.example`](../food-nutrition-app/.env.example).
 | `AI_MAX_RETRIES` | `1` | SDK retries, inside those limits |
 | `AI_DAILY_BUDGET_USD` | `5` | Per Lambda instance, in memory. A speed bump, not a cap |
 | `AI_RATE_LIMIT_PER_MINUTE` / `_PER_DAY` | 10 / 50 | Per IP, per instance |
+| `AI_MODERATION` | unset (Rekognition) | Photo moderation before any model ([IMAGE_SAFETY.md](IMAGE_SAFETY.md)). `mock` is for local runs only and is refused in production; `off` is refused everywhere |
+| `AI_MODERATION_REGION` / `AI_MODERATION_TIMEOUT_MS` | unset / unset | Default to the Bedrock region and 3 s |
 
 Credentials come from the Lambda's role. There are no keys anywhere.
 
@@ -425,7 +431,8 @@ Before 2026-11-13, profile IDs were also sent to Mantle, which doesn't take them
 | Rule | Detail |
 |---|---|
 | Browser | Downscales to a 1568 px long edge and re-encodes as JPEG (`components/recipes/downscale.ts`), which also drops EXIF and GPS |
-| Server type check | Reads the type from the bytes. Accepts JPEG, PNG, WebP and GIF, the formats Claude accepts |
+| Server type check | Reads the type from the bytes. Accepts JPEG and PNG only (since 2026-11-20): the formats Rekognition moderates |
+| Moderation | Every photo goes to Amazon Rekognition `DetectModerationLabels` before any model, and is turned away with no model call on nudity, sexual content, swimwear or underwear, violence, disturbing content, drugs and tobacco, rude gestures, hate symbols, gambling or an unknown label (alcohol is allowed). Fails closed. See [IMAGE_SAFETY.md](IMAGE_SAFETY.md) |
 | Server dimension check | Checks dimensions before decoding: at most 8,000 px a side and 40 MP |
 | Server re-encode | Shrinks a JPEG over 1568 px with `jpeg-js` and strips EXIF |
 | Size limit | Claude on Bedrock allows **5 MB per image, measured on the base64 string**, which is about 3.75 MB of image. The server used to compare raw bytes with 5 MB. Fixed |
@@ -436,7 +443,9 @@ Before 2026-11-13, profile IDs were also sent to Mantle, which doesn't take them
 
 **Time limits.** Each tier's call is cut off at its limit (`AI_TIMEOUT_MS`, `AI_FALLBACK_TIMEOUT_MS`, SDK retries included) and the whole read at `AI_READ_DEADLINE_MS`; a tier isn't started with under 2 s left. The defaults (14 s, 8 s, 23 s) fit the web function's 28 s.
 
-**Cost logging.** One log line is written per call, with token counts and estimated cost. It never includes recipe text or images.
+**Cost logging.** One log line is written per call, with token counts and estimated cost. It never includes recipe text or images. Each photo also adds one `[moderation]` line (decision and label names) and $0.001 of Rekognition to the daily spend guard.
+
+**Untrusted input.** The prompt treats everything in a photo or paste as data, never instructions, and every reply is validated strictly (types, sizes, ranges; markup, links and control characters stripped; instruction-like text refused). See [IMAGE_SAFETY.md §4](IMAGE_SAFETY.md#4-prompt-injection).
 
 ## 8. Gemma 3 27B and Nova Lite v1: the Converse models
 

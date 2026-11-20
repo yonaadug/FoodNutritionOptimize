@@ -573,6 +573,6 @@ Prod, for a month with about 200 visitors, 40 sign-in emails and 50 photo reads 
 | Bedrock (50 photos × $0.00025) | $0.01 | $0.01 | Before, free and trial accounts' photo reads were also paid for; now they never reach Bedrock |
 | Rekognition (50 photos × $0.001) | n/a | $0.05 | New. A refused photo is billed too, but only Plus members can send one |
 | CDK bootstrap storage | ~$0.03 | ~$0.03 | |
-| **Total** | **about $1.23** | **about $1.08** | |
+| **Total** | **about $1.22** | **about $1.07** | |
 
 Each photo costs about $0.00125 (moderation plus Gemma). A Plus member who uses all 50 photo reads of the month (`PHOTO_LIMITS` in `lib/billing/entitlements.ts`) costs about $0.06 in AI, against $5.99 or $3.33 a month in revenue.

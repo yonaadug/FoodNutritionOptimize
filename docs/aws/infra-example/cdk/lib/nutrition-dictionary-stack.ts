@@ -602,8 +602,9 @@ export class NutritionDictionaryStack extends Stack {
 
     // ------------------------------------------------------------ alarms (≤10 free)
     // CloudWatch's free tier is 10 alarm metrics per account, counting each metric inside a
-    // math expression. Prod uses 10 (6 alarms here + 3 email alarms, one of them 2 metrics),
-    // dev uses 7. An 11th costs $0.10/month. Only prod's alarms email. Dev's still change state in the console, but testing trips
+    // math expression. Prod uses 10: 6 alarms here making 7 metrics (DdbThrottles is 2), plus
+    // the 3 prod-only email alarms. Dev uses 7. An 11th costs $0.10/month.
+    // Only prod's alarms email. Dev's still change state in the console, but testing trips
     // them (dev's account runs 10 Lambdas at once, so one test run throttles), and the
     // owner asked for no dev alarm email, 2026-11-15. Dev's budget alerts still email.
     const alarm = (id: string, metric: cw.IMetric, threshold: number, periods = 1) => {

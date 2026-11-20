@@ -37,7 +37,7 @@ Each stage account has three CloudFormation stacks, made by the CDK app:
 | Stack | What's in it |
 |---|---|
 | `NutritionDictionaryDns-<stage>` | Route 53 hosted zone, SES email identity (DKIM, MAIL FROM, DMARC records) |
-| `NutritionDictionary-<stage>` | CloudFront (flat-rate Free plan, firewall, certificate), the web Lambda, the Stripe-webhook Lambda, DynamoDB, uploads bucket, imports queue and worker, alarms, the budget, the AI kill switch |
+| `NutritionDictionary-<stage>` | CloudFront (flat-rate Free plan, firewall, certificate), the web Lambda, the Stripe-webhook Lambda, DynamoDB, alarms, the budget, the AI kill switch. Also an uploads bucket, imports queue and worker for future URL imports: placeholders, disconnected and with no AI access |
 | `GithubOidc-<stage>` | The role GitHub Actions deploys with. No AWS keys are stored anywhere |
 
 **Running cost at launch:** the domain ($11.81/yr) plus a few cents a month, as long as traffic stays inside the free tiers (about 6,000 monthly users for CloudFront's Free plan). AI is the only cost that grows quickly, and it's capped. The table is at the end: [What it costs](#what-it-costs).
@@ -324,6 +324,10 @@ You need one Google Cloud project with an OAuth consent screen, and two OAuth cl
 
 **Check:** `aws bedrock get-foundation-model-availability --profile nd-prod --model-id google.gemma-3-27b-it` shows `agreementAvailability.status: AVAILABLE` and `authorizationStatus: AUTHORIZED`.
 
+**Who gets AI (owner decision, 2026-11-20).** Only a paid Plus account reaches Bedrock. Signed-out visitors and free and trial accounts never do. The app enforces this; IAM can't tell users apart, so the stack gives AI permissions to the web function alone, which runs the check. The imports worker has none.
+
+**Photo moderation (Amazon Rekognition).** Every photo goes through Rekognition's `DetectModerationLabels` before it reaches Bedrock, and nudity, sexual content and other unsafe images are refused. There's nothing to set up: no opt-in, form or quota request. The stack grants the web role only that action, in us-east-1. The action has no resource ARN for the standard model, so the grant is on `*`. It costs **$0.001 per image**, about 4 times a Gemma read. Accounts created after 2025-07-15 get no always-free allowance for it; the old free tier of 1,000 images a month for 12 months covered only older accounts. The kill switch turns it off along with Bedrock.
+
 ---
 
 ## Part 4: GitHub and the first deploys
@@ -457,7 +461,7 @@ Do these in prod (after practising 4 on dev):
    aws cloudwatch set-alarm-state --profile nd-prod --alarm-name nutrition-dictionary-prod-Web5xx \
      --state-value ALARM --state-reason "testing alert email"
    ```
-   An "ALARM" email should arrive within a minute. It returns to OK on its own. Also check that all 8 alarms exist: `aws cloudwatch describe-alarms --profile nd-prod --alarm-name-prefix nutrition-dictionary-prod --query 'MetricAlarms[].[AlarmName,StateValue]' --output table`. (`AiSpendDaily` stays quiet until the app emits its metric, which is on the TODO list. The budget covers AI meanwhile.) Only prod's alarms email; dev's change state in the console but send nothing, so force a prod alarm for this test.
+   An "ALARM" email should arrive within a minute. It returns to OK on its own. Also check that all 9 alarms exist: `aws cloudwatch describe-alarms --profile nd-prod --alarm-name-prefix nutrition-dictionary-prod --query 'MetricAlarms[].[AlarmName,StateValue]' --output table`. (`AiSpendDaily` stays quiet until the app emits its metric, which is on the TODO list. The budget covers AI meanwhile.) Only prod's alarms email; dev's change state in the console but send nothing, so force a prod alarm for this test.
 2. **Budget emails can reach you.** Budgets → `nutrition-dictionary-prod-monthly`: $10, alerts at 80% and 100% (to the alerts topic) and 150% (to the kill-switch topic). Then check both topics' subscriptions are confirmed, not pending:
    ```bash
    aws sns list-subscriptions-by-topic --profile nd-prod --topic-arn <AlertsTopicArn> --query 'Subscriptions[].SubscriptionArn'
@@ -471,12 +475,12 @@ Do these in prod (after practising 4 on dev):
    ```
    Within a minute you should see:
    - an email from the kill-switch topic;
-   - `aws iam get-role-policy --profile nd-prod --role-name <WebRoleName> --policy-name ai-kill-switch` shows a Deny on Bedrock;
+   - `aws iam get-role-policy --profile nd-prod --role-name <WebRoleName> --policy-name ai-kill-switch` shows a Deny on Bedrock and on `rekognition:DetectModerationLabels`;
    - `aws ssm get-parameter --profile nd-prod --name /nutrition-dictionary/prod/ai-enabled --query Parameter.Value` says `"false"`;
    - on the site, a recipe photo gets "the reader isn't available", while food pages, the planner and pasted text the built-in reader handles keep working (needs the POST fix from [Before you start](#before-you-start)).
 
    Then [turn AI back on](#turn-ai-back-on).
-5. **Data settings.** DynamoDB → `nutrition-dictionary-prod` → **Backups**: point-in-time recovery **On**, 35 days. S3 → the uploads bucket → **Management**: the lifecycle rule expires objects after 1 day. CloudWatch → **Log groups**: retention 14 days on every `NutritionDictionary-prod-*` group.
+5. **Data settings.** DynamoDB → `nutrition-dictionary-prod` → **Backups**: point-in-time recovery **On**, 35 days. S3 → the uploads bucket → **Permissions**: all public access blocked, no CORS; **Management**: the lifecycle rule expires objects after 1 day. CloudWatch → **Log groups**: retention 14 days on every `NutritionDictionary-prod-*` group (7 days in dev).
 6. **Sign-in on prod:** an email link to a non-verified inbox (after step 17), Google, export (`/account`), and account deletion with a throwaway address.
 7. **Stripe, when Plus ships:** register `https://nutritiondictionary.com/api/stripe/webhook` (the `StripeWebhookEndpoint` output) in Stripe, and create the two `stripe/` parameters (step 10).
 
@@ -504,20 +508,71 @@ Apply for [AWS Activate Founders](https://aws.amazon.com/startups/credits) (cred
 
 ---
 
+## Privacy and abuse controls in the stack
+
+What the infrastructure does to keep each person's data private and the site hard to abuse, as of 2026-11-20. The app does the rest: every saved recipe, plan, history entry and billing record is keyed by the signed-in user's id, taken from the session, never from the request ([ACCOUNTS.md](ACCOUNTS.md)).
+
+| Area | What's in place | Why |
+|---|---|---|
+| AI (Bedrock, Rekognition) | Only the web function may call them: the two recipe models, plus `rekognition:DetectModerationLabels` in us-east-1 | The web function is where the app checks for a paid Plus account and moderates the photo. The worker, the webhook function and the kill switch get no AI |
+| Imports worker | Placeholder. No AI, table or bucket access; no function may send to its queue; its queue trigger is off | It once held a Claude permission on `*`, an AI path that skipped the paid-Plus check. Turned off, Lambda also stops polling an empty queue all month |
+| DynamoDB | The functions may get, put, update, delete, query and batch items. No `Scan`, PartiQL, `DescribeTable` or streams. Encrypted at rest (DynamoDB's own key, free). TTL on `expiresAt`. Point-in-time recovery 35 days in prod, deletion protection in prod | A full-table read is what a hijacked function would use to copy every account, and the app never needs one |
+| Uploads bucket | Unused today: no function can write to it and browsers get no CORS. Public access blocked, ACLs off, TLS 1.2 or newer only, SSE-S3, everything expires after 1 day | Photos aren't stored: they go from the request to moderation and Bedrock. If URL imports start storing files, grant `s3:PutObject` to the web function only, after the paid-Plus check, and add a PUT-only CORS rule |
+| Imports queue and dead-letter queue | TLS only, SQS-managed encryption | |
+| Firewall (CloudFront Free plan) | One rule: 2,000 requests per IP per 5 minutes, counting every request | See "Stricter edge limits" below |
+| Stripe webhook function | Its own function with a public URL, which Stripe needs. It has no AI, no SES and no sign-in secret, and it checks Stripe's signature. The stack sets `APP_ROLE=stripe-webhook` so the app can answer only `/api/stripe/webhook` there | Its URL bypasses the firewall, so it gets the least possible |
+| Logs | 14 days in prod, 7 in dev | Prod's 14 days is the [DECISIONS.md](DECISIONS.md) promise. Dev holds only test traffic |
+| Kill switch | At 150% of the budget it denies the web role Bedrock *and* Rekognition | So no photo is moderated, and billed, while AI is off |
+
+**Stricter edge limits for `/api/recipes/parse` and `/api/auth/*`: not on the Free plan.** A rate rule for some paths needs a scope-down statement. AWS's plan table gives the Free plan 5 rules with IP-based rate limiting and geo blocking, but header filtering only from Pro and regex matching only from Business. Other projects that added a URI-path scope-down to a Free-plan rate rule were refused with `WAFFeatureNotIncludedInPricingPlanException`, and CloudFormation would roll back the whole stack update. So the edge keeps one plain per-IP rule, and those paths rely on the app's limits: sign-in links per IP and per address, a per-IP limit on recipe reads, and, for photos, the paid-Plus check and the monthly quota per account. On Pro ($15/month) add a rule like this one, priority 1, for each path:
+
+```ts
+{ name: 'RecipeParsePerIp', priority: 1, action: { block: {} },
+  statement: { rateBasedStatement: { limit: 100, evaluationWindowSec: 300, aggregateKeyType: 'IP',
+    scopeDownStatement: { byteMatchStatement: { fieldToMatch: { uriPath: {} }, positionalConstraint: 'STARTS_WITH',
+      searchString: '/api/recipes/parse', textTransformations: [{ priority: 0, type: 'NONE' }] } } } },
+  visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'RecipeParsePerIp', sampledRequestsEnabled: true } }
+```
+
+**Food pages aren't cached at the edge yet.** On the Free plan it can't be done safely without app changes. The options are in [AWS_HOSTING_DESIGN.md §3.2.1](aws/AWS_HOSTING_DESIGN.md#321-caching-food-pages-on-the-free-plan-evaluated-2026-11-20).
+
+**One dev log group the stack doesn't manage.** CDK's helper that empties the dev uploads bucket on stack deletion writes to its own log group, `/aws/lambda/NutritionDictionary-dev-CustomS3AutoDeleteObjects...`, with no expiry. It runs only when the bucket is created or deleted, so it holds a few lines. To set its retention once: `aws logs describe-log-groups --profile nd-dev --log-group-name-prefix /aws/lambda/NutritionDictionary-dev-CustomS3 --query 'logGroups[].logGroupName'`, then `aws logs put-retention-policy --profile nd-dev --log-group-name <that name> --retention-in-days 7`. (The stack can't adopt it: creating a log group with that name would fail because it already exists.)
+
+---
+
 ## What it costs
 
-Prices from [AWS_HOSTING_DESIGN.md](aws/AWS_HOSTING_DESIGN.md) and the pages linked there, checked 2026-11-03 to 14. Launch traffic is assumed to be well under the free tiers.
+Prices from [AWS_HOSTING_DESIGN.md](aws/AWS_HOSTING_DESIGN.md) and the pages linked there, checked 2026-11-03 to 14; CloudWatch and Rekognition rechecked 2026-11-20. Launch traffic is assumed to be well under the free tiers.
 
 | Item | Monthly cost at launch | Notes |
 |---|---|---|
 | Domain at Porkbun | $0.98 ($11.81/yr) | |
-| CloudFront, WAF, Route 53 zones | $0 | Flat-rate Free plan per distribution: 1M requests, 100 GB, 5 firewall rules, no overage charges. Revisit (Pro, $15) at about 6,000 monthly users |
+| CloudFront, WAF, Route 53 zones | $0 | Flat-rate Free plan per distribution: 1M requests, 100 GB, 5 firewall rules, 5 cache behaviors, no overage charges. Revisit (Pro, $15) at about 6,000 monthly users |
 | Lambda | $0 | 1M requests and 400k GB-seconds free per month, per account |
 | DynamoDB | ~$0 | On-demand, 25 GB free. PITR in prod is $0.20/GB-month |
-| S3 uploads, SQS | ~$0 | Photos are deleted after a day |
+| S3 uploads, SQS | $0 | Unused placeholders. Nothing polls the queue |
 | SES | ~$0 | $0.10 per 1,000 sign-in emails |
-| CloudWatch | $0 | 8 alarms per account (10 free), 5 GB of logs free, kept 14 days |
+| CloudWatch | $0 | 10 alarm metrics free per account, and a math alarm counts each metric in it: prod uses exactly 10 (9 alarms), dev 7 (6 alarms). 5 GB of logs free, kept 14 days in prod and 7 in dev. One dashboard (3 free) |
 | SSM, Budgets, Cost Anomaly Detection, Organizations, Identity Center | $0 | |
 | CDK bootstrap (ECR images, S3) | a few cents | With the step 6 lifecycle rule |
-| **AI (Bedrock)** | usage | Capped by the app at $5/day in prod ($1 in dev), then by the budget |
-| **Budget guardrail** | | Prod $10/month, dev $5. Email at 80% and 100%; at 150% the kill switch turns AI off and the site stays up |
+| **AI (Bedrock)** | usage | Paid Plus accounts only. About $0.00025 per Gemma photo read. Capped by the app at $5/day in prod ($1 in dev), then by the budget |
+| **Photo moderation (Rekognition)** | usage | $0.001 per photo, before every photo read. No always-free allowance for accounts made after 2025-07-15. Off with the kill switch |
+| **Budget guardrail** | | Prod $10/month, dev $5. Email at 80% and 100%; at 150% the kill switch turns AI and moderation off and the site stays up |
+
+### Before and after the 2026-11-20 changes
+
+Prod, for a month with about 200 visitors, 40 sign-in emails and 50 photo reads by Plus members. Pasted text the built-in reader handles costs nothing in either column.
+
+| Item | Before | After | What changed |
+|---|---|---|---|
+| Domain | $0.98 | $0.98 | |
+| CloudFront, WAF, Route 53, Lambda, DynamoDB, S3, SQS | $0 | $0 | All inside free tiers or the Free plan. After: the worker's queue trigger is off, so Lambda no longer long-polls an empty queue (about 0.5M SQS requests a month, which were inside SQS's 1M free) |
+| CloudWatch alarms | $0.20 | $0 | Before: 11 alarms, 12 alarm metrics. After: the two worker alarms that couldn't fire are gone, leaving 10 |
+| CloudWatch logs | $0 | $0 | Well under 5 GB either way |
+| SES | $0.004 | $0.004 | |
+| Bedrock (50 photos × $0.00025) | $0.01 | $0.01 | Before, free and trial accounts' photo reads were also paid for; now they never reach Bedrock |
+| Rekognition (50 photos × $0.001) | n/a | $0.05 | New. A refused photo is billed too, but only Plus members can send one |
+| CDK bootstrap storage | ~$0.03 | ~$0.03 | |
+| **Total** | **about $1.23** | **about $1.08** | |
+
+Each photo costs about $0.00125 (moderation plus Gemma). A Plus member who uses all 50 photo reads of the month (`PHOTO_LIMITS` in `lib/billing/entitlements.ts`) costs about $0.06 in AI, against $5.99 or $3.33 a month in revenue.

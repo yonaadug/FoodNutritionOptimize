@@ -114,7 +114,7 @@ export default function RecipeStart({ error, errorCode = null, text, onTextChang
                                 </label>
                             </div>
                         </PhotoPlusGate>
-                        <p className="tiny muted">Photos are read by AI, so they&apos;re part of Plus. Your photo goes to our AI provider to be read. We don&apos;t store it.</p>
+                        <p className="tiny muted">Your photo goes to our AI provider to be read. We don&apos;t store it.</p>
                     </section>
 
                     <section className={`panel ${styles.photoCard}`} aria-labelledby="blank-title">

@@ -3,6 +3,7 @@ import { optimizeDiet } from '@/lib/optimizer';
 import { hydrateFoods, DatabaseUnavailableError, type Food } from '@/lib/db';
 import { ApiError, handleError, jsonError, readJsonBody } from '@/lib/api';
 import { parseOptimizeRequest, RequestValidationError, OPTIMIZE_LIMITS } from '@/lib/optimize-request';
+import { PUBLIC_LIMITS, publicRoute } from '@/lib/security/public-route';
 
 export const runtime = 'nodejs';
 
@@ -14,7 +15,7 @@ export const runtime = 'nodejs';
  * 200: OptimizationResult (success true or false; `warnings` always present)
  * 400: { error, code } for malformed input; 413/415 for body problems.
  */
-export async function POST(request: Request) {
+async function handle(request: Request) {
     try {
         const body = await readJsonBody(request, OPTIMIZE_LIMITS.maxBodyBytes);
         let params;
@@ -48,3 +49,6 @@ export async function POST(request: Request) {
         return handleError(error, 'optimize');
     }
 }
+
+// Same-site and rate-limited before any work (lib/security/public-route.ts).
+export const POST = publicRoute({ scope: 'optimize', rule: PUBLIC_LIMITS.optimize, sameSite: true }, handle);

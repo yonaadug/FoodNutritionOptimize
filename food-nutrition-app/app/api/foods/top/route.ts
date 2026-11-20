@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getBestSources, getTopFoodsByNutrient, sortableNutrients, SEARCH_MAX_LIMIT } from '@/lib/db';
 import { ApiError, handleError, intParam } from '@/lib/api';
+import { PUBLIC_LIMITS, publicRoute } from '@/lib/security/public-route';
 
 export const runtime = 'nodejs';
 
@@ -16,7 +17,7 @@ export const runtime = 'nodejs';
  *
  * `nutrient` must be a configured nutrient that exists as a column in the DB.
  */
-export async function GET(request: NextRequest) {
+async function handle(request: NextRequest) {
     try {
         const params = request.nextUrl.searchParams;
         const nutrient = params.get('nutrient') ?? '';
@@ -40,3 +41,6 @@ export async function GET(request: NextRequest) {
         return handleError(error, 'foods/top');
     }
 }
+
+// Rate-limited per address before any work (lib/security/public-route.ts).
+export const GET = publicRoute({ scope: 'top-foods', rule: PUBLIC_LIMITS.topFoods }, handle);

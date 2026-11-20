@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ApiError, handleError } from '@/lib/api';
 import { FoodNotFoundError, getContaminantReport } from '@/lib/contaminants';
 import { ContaminantQueryError, parseContaminantQuery } from '@/lib/contaminants-query';
+import { PUBLIC_LIMITS, publicRoute } from '@/lib/security/public-route';
 
 export const runtime = 'nodejs';
 // Reads the database at request time; never prerender at build.
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * 200: ContaminantReport (see lib/contaminants-meter.ts). Missing data is status "no_data", never a zero.
  * 400: invalid input. 404: unknown food.
  */
-export async function GET(request: NextRequest) {
+async function handle(request: NextRequest) {
     try {
         const { fdcId, grams } = parseContaminantQuery(request.nextUrl.searchParams);
         return NextResponse.json(getContaminantReport(fdcId, grams));
@@ -23,3 +24,6 @@ export async function GET(request: NextRequest) {
         return handleError(error, 'contaminants');
     }
 }
+
+// Rate-limited per address before any work (lib/security/public-route.ts).
+export const GET = publicRoute({ scope: 'contaminants', rule: PUBLIC_LIMITS.contaminants }, handle);

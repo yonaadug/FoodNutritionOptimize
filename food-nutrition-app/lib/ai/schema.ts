@@ -108,6 +108,14 @@ const ANGLES = /[<>]/g;
 /** Links: a scheme (https://, javascript:, data: and so on), www., or a bare domain with a common TLD. */
 const LINK = /\b[a-z][a-z0-9+.-]{1,20}:\/\/\S*|\b(?:javascript|data|vbscript|file|mailto|tel|blob):\S*|\bwww\.\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|ru|cn|xyz|info|biz|app|dev|me|ly|gg|tk|top|link|site|online|shop|club|live|us|uk|ca|de|fr|ai|tv|to|cc|ws|su)\b(?:[/?#]\S*)?/gi;
 
+/** Email addresses, removed whole (LINK alone would leave the part before the @). */
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+/** A bare IPv4 host, with any port or path after it. */
+const IP_HOST = /\b\d{1,3}(?:\.\d{1,3}){3}\b(?:[:/]\S*)?/g;
+/** A run of digits and phone punctuation; removed when it holds 9 or more digits (no amount does). */
+const DIGIT_RUN = /\+?\(?\d[\d\s().-]{7,}\d/g;
+const phoneLike = (run: string) => (run.match(/\d/g)?.length ?? 0) >= 9;
+
 /**
  * Text that talks to or about the model rather than about food: what a model
  * writes when it follows an injection hidden in a photo or a pasted recipe. A
@@ -123,13 +131,16 @@ const INSTRUCTION_LIKE = [
     /\b(?:as\s+an\s+ai|i\s+am\s+an\s+ai|language\s+model)\b/i,
 ];
 
-/** Clean one text field: no control characters, markup or links; single spaces; capped. */
+/** Clean one text field: no control characters, markup, links or contact details; single spaces; capped. */
 export function sanitizeText(v: string, max: number): string {
     return v
         .replace(CONTROL, ' ')
         .replace(MARKUP, ' ')
         .replace(ANGLES, ' ')
+        .replace(EMAIL, ' ')
+        .replace(IP_HOST, ' ')
         .replace(LINK, ' ')
+        .replace(DIGIT_RUN, run => (phoneLike(run) ? ' ' : run))
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, max)
@@ -138,8 +149,9 @@ export function sanitizeText(v: string, max: number): string {
 
 /** Whether text reads like instructions to a model (see INSTRUCTION_LIKE). */
 export function looksLikeInstructions(s: string): boolean {
-    // Invisible characters both as gaps and as nothing, so a zero-width space inside "ignore" cannot hide it.
-    const forms = [s.replace(CONTROL, ' '), s.replace(CONTROL, '')].map(f => f.replace(/\s+/g, ' '));
+    // Invisible characters both as gaps and as nothing, so a zero-width space inside "ignore" cannot hide it;
+    // and compatibility forms folded (NFKC), so full-width letters cannot either.
+    const forms = [s.replace(CONTROL, ' '), s.replace(CONTROL, '')].map(f => f.normalize('NFKC').replace(/\s+/g, ' '));
     return forms.some(f => INSTRUCTION_LIKE.some(re => re.test(f)));
 }
 

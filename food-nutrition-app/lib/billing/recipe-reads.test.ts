@@ -319,7 +319,7 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
             await assert.rejects(readRecipeRequest(photoRequest(cookie), depsWith(s, { provider: () => refusing })), { code });
         }
         // A reply with no ingredients is "not food" too.
-        const empty: AiProvider = { ...s.provider, async readRecipe() { return { recipe: { title: null, servings: null, ingredients: [] }, usage: null }; } };
+        const empty: AiProvider = { ...s.provider, async readRecipe() { return { recipe: { title: 'Nothing', servings: null, ingredients: [] }, usage: null }; } };
         await assert.rejects(readRecipeRequest(photoRequest(cookie), depsWith(s, { provider: () => empty })), { code: 'ai_not_food' });
         assert.equal(await usage(userId!), 4);
         // Our side failing (the model busy, slow or unreachable) gives the read back.

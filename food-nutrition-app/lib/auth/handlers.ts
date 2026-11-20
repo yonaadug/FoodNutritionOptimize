@@ -334,7 +334,14 @@ export async function authEndpoint(request: Request, deps: AccountDeps): Promise
  */
 async function prepareAuthRequest(request: Request, path: string, deps: AccountDeps): Promise<Request> {
     const url = new URL(request.url);
-    if (request.method === 'POST' && SAME_ORIGIN_POSTS.has(path)) assertSameOrigin(request, deps.config);
+    if (request.method === 'POST' && SAME_ORIGIN_POSTS.has(path)) {
+        assertSameOrigin(request, deps.config);
+        // The site's own pages always send JSON. Refusing anything else here also keeps
+        // Better Auth's default logger (which bypasses lib/auth/log.ts) out of the logs.
+        if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) {
+            throw new AccountError(415, 'unsupported_media_type', 'Content-Type must be application/json');
+        }
+    }
     assertSiteQueryCallbacks(url.searchParams);
     // Replace, never trust: a client-supplied value must not choose its own rate-limit bucket.
     const headers = new Headers(request.headers);

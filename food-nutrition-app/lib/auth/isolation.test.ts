@@ -348,6 +348,25 @@ describe('sign-in endpoint hardening', () => {
         assert.equal(h.sent.length, sentBefore, 'no link was sent');
     });
 
+    it('refuses sign-in and sign-out bodies that are not JSON before Better Auth sees them', async () => {
+        const sentBefore = h.sent.length;
+        const errors: unknown[] = [];
+        const original = console.error;
+        console.error = (...args: unknown[]) => { errors.push(args); };
+        try {
+            for (const path of ['/api/auth/sign-in/magic-link', '/api/auth/sign-in/social', '/api/auth/sign-out']) {
+                for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']) {
+                    const res = await auth(path, { method: 'POST', body: 'email=x%40example.com&callbackURL=%2F', headers: { 'content-type': type } });
+                    assert.equal(res.status, 415, `${path} ${type}`);
+                }
+            }
+        } finally {
+            console.error = original;
+        }
+        assert.equal(h.sent.length, sentBefore, 'no link was sent');
+        assert.deepEqual(errors, [], 'nothing printed outside our own logger');
+    });
+
     it('limits the size of sign-in bodies', async () => {
         const res = await auth('/api/auth/sign-in/magic-link', { method: 'POST', body: { email: 'x@example.com', callbackURL: '/account', pad: 'y'.repeat(9000) } });
         assert.equal(res.status, 413);

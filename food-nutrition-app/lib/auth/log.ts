@@ -8,9 +8,16 @@ import { createHmac } from 'node:crypto';
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const TOKEN_PARAM_RE = /([?&](?:token|code|state)=)[^&\s"']+/gi;
+// A session cookie (md.session_token=..., __Secure-md.session_token=...) or a bearer token quoted in an error.
+const SESSION_RE = /(session_token=)[^;&\s"']+/gi;
+const BEARER_RE = /(bearer\s+)[A-Za-z0-9._~+/=-]+/gi;
 
 export function scrub(text: string): string {
-    return text.replace(EMAIL_RE, '[email]').replace(TOKEN_PARAM_RE, '$1[redacted]');
+    return text
+        .replace(EMAIL_RE, '[email]')
+        .replace(TOKEN_PARAM_RE, '$1[redacted]')
+        .replace(SESSION_RE, '$1[redacted]')
+        .replace(BEARER_RE, '$1[redacted]');
 }
 
 /** A stable pseudonym for logs and rate-limit keys. Keyed, because IPs and emails are guessable. */
@@ -35,9 +42,15 @@ export function logError(context: string, err: unknown) {
 /** Better Auth's logger, which would otherwise print arguments that can include user records. */
 export const authLogger = {
     level: 'warn' as const,
-    log(level: 'debug' | 'info' | 'success' | 'warn' | 'error', message: string) {
+    log(level: 'debug' | 'info' | 'success' | 'warn' | 'error', message: unknown) {
         if (level === 'warn' || level === 'error') {
-            console[level === 'warn' ? 'warn' : 'error'](JSON.stringify({ level, context: 'better-auth', message: scrub(message) }));
+            // Better Auth sometimes passes an Error as the message (session refresh failures):
+            // keep its name and scrubbed message, never its other fields.
+            const e = message as { name?: unknown; message?: unknown } | null;
+            const text = typeof message === 'string'
+                ? message
+                : typeof e?.message === 'string' ? `${typeof e.name === 'string' ? e.name : 'Error'}: ${e.message}` : String(message);
+            console[level === 'warn' ? 'warn' : 'error'](JSON.stringify({ level, context: 'better-auth', message: scrub(text) }));
         }
     },
 };

@@ -13,25 +13,41 @@ const UNSAFE_CHARS = /[\u0000- \u007f-\u009f\\]/;
 // Encoded slashes, backslashes and dots: a later decoding step could turn them into a new host or path.
 const ENCODED_TRICKS = /%(2f|5c|2e)/i;
 
-/** `raw` if it is a safe path on this site, otherwise `fallback`. */
-export function safeNextPath(raw: unknown, fallback: string = DEFAULT_AFTER_SIGN_IN): string {
-    if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_LENGTH) return fallback;
-    if (!raw.startsWith('/') || raw.startsWith('//') || UNSAFE_CHARS.test(raw)) return fallback;
+/** The path part of a value, or null when it isn't a plain path on this site. */
+function sitePathOf(raw: unknown, maxLength: number): string | null {
+    if (typeof raw !== 'string' || raw.length === 0 || raw.length > maxLength) return null;
+    if (!raw.startsWith('/') || raw.startsWith('//') || UNSAFE_CHARS.test(raw)) return null;
 
     const pathEnd = raw.search(/[?#]/);
     const path = pathEnd === -1 ? raw : raw.slice(0, pathEnd);
-    if (ENCODED_TRICKS.test(path)) return fallback;
-    if (path.split('/').some(segment => segment === '.' || segment === '..')) return fallback;
-
-    if (path === SIGN_IN_PAGE || path.startsWith(`${SIGN_IN_PAGE}/`)) return fallback;
-    if (path === '/api' || path.startsWith('/api/')) return fallback;
+    if (ENCODED_TRICKS.test(path)) return null;
+    if (path.split('/').some(segment => segment === '.' || segment === '..')) return null;
 
     try {
         const base = 'https://site.invalid';
-        return new URL(raw, base).origin === base ? raw : fallback;
+        return new URL(raw, base).origin === base ? path : null;
     } catch {
-        return fallback;
+        return null;
     }
+}
+
+/**
+ * Whether `raw` is a path on this site, sign-in pages included. This is the rule for the
+ * callback addresses a sign-in request carries (lib/auth/handlers.ts), checked before
+ * Better Auth's own check as a second line.
+ */
+export function isSitePath(raw: unknown): boolean {
+    // A callback carries `next` inside its own query string, so it may be longer.
+    return sitePathOf(raw, MAX_LENGTH * 2) !== null;
+}
+
+/** `raw` if it is a safe path on this site, otherwise `fallback`. */
+export function safeNextPath(raw: unknown, fallback: string = DEFAULT_AFTER_SIGN_IN): string {
+    const path = sitePathOf(raw, MAX_LENGTH);
+    if (path === null) return fallback;
+    if (path === SIGN_IN_PAGE || path.startsWith(`${SIGN_IN_PAGE}/`)) return fallback;
+    if (path === '/api' || path.startsWith('/api/')) return fallback;
+    return raw as string;
 }
 
 /** The sign-in page, returning to `next` afterwards. */

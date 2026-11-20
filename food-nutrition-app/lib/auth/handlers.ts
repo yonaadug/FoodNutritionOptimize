@@ -13,8 +13,9 @@ import {
 } from '@/lib/user-store/user-store';
 import { CLIENT_IP_HEADER, type Auth } from './auth';
 import type { AuthConfig } from './config';
-import { AccountError, assertSameOrigin, clientIp, jsonOk, rateLimitIp, readJson } from './http';
+import { AccountError, assertNotCrossSite, assertSameOrigin, clientIp, jsonOk, rateLimitIp, readJson, toErrorResponse } from './http';
 import { logEvent, pseudonym } from './log';
+import { isSitePath } from './next-path';
 import { enforce, RATE_RULES, type RateRule } from './rate-limit';
 
 /**
@@ -74,6 +75,7 @@ export function publicUser(profile: UserProfile) {
 // ---- /api/me ----
 
 export async function getMe(request: Request, deps: AccountDeps): Promise<Response> {
+    assertNotCrossSite(request);
     await limitByIp(request, deps, 'read', RATE_RULES.readIp);
     // returnHeaders: a session refresh must reach the browser, or the cookie expires
     // 30 days after sign-in even for someone using the site every day.
@@ -138,6 +140,7 @@ function pageSize(params: URLSearchParams): number {
 }
 
 export async function getHistory(request: Request, deps: AccountDeps): Promise<Response> {
+    assertNotCrossSite(request);
     await limitByIp(request, deps, 'read', RATE_RULES.readIp);
     const user = await requireUser(request, deps);
     await enforce(deps.table, 'read-user', user.id, RATE_RULES.readUser, deps.config.secret);
@@ -206,6 +209,7 @@ export async function deleteHistory(request: Request, deps: AccountDeps): Promis
 
 /** Attachment rather than page data, and still never cached. */
 export async function getAccountExport(request: Request, deps: AccountDeps): Promise<Response> {
+    assertNotCrossSite(request);
     const user = await requireUser(request, deps);
     await enforce(deps.table, 'export-user', user.id, RATE_RULES.exportUser, deps.config.secret);
     const data = await deps.store.exportAccount(user.id);
@@ -258,24 +262,108 @@ const AUTH_ROUTES: { method: string; path: RegExp }[] = [
     { method: 'GET', path: /^\/callback\/google$/ },
     { method: 'POST', path: /^\/callback\/google$/ },
     { method: 'POST', path: /^\/sign-out$/ },
-    { method: 'GET', path: /^\/get-session$/ },
+    // No GET /get-session: it answers with the raw session token, which would let any
+    // script on the page read what the httpOnly cookie hides. The site reads /api/me.
     { method: 'GET', path: /^\/error$/ },
 ];
+
+/** Sign-in and sign-out bodies are an email address and a few short paths. */
+const AUTH_BODY_MAX_BYTES = 8 * 1024;
+/** Where Better Auth may send the browser afterwards. Anyone can craft a sign-in request. */
+const CALLBACK_FIELDS = ['callbackURL', 'errorCallbackURL', 'newUserCallbackURL'] as const;
+/** Started from this site's own pages, so they must come from them. Provider callbacks arrive from the provider. */
+const SAME_ORIGIN_POSTS = new Set(['/sign-in/magic-link', '/sign-in/social', '/sign-out']);
+
+function assertSiteCallbacks(values: Record<string, unknown>) {
+    for (const field of CALLBACK_FIELDS) {
+        const value = values[field];
+        if (value !== undefined && value !== null && !isSitePath(value)) {
+            throw new AccountError(403, 'forbidden', 'Callback addresses must be paths on this site', { field });
+        }
+    }
+}
+
+/** Every copy of each callback in the query: a repeated parameter must not hide one behind another. */
+function assertSiteQueryCallbacks(params: URLSearchParams) {
+    for (const field of CALLBACK_FIELDS) {
+        for (const value of params.getAll(field)) assertSiteCallbacks({ [field]: value });
+    }
+}
+
+/** Read a body up to the limit, whatever its type (Better Auth parses it). */
+async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint8Array> {
+    const declared = Number(request.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+        throw new AccountError(413, 'payload_too_large', `Request body must be at most ${maxBytes} bytes`);
+    }
+    const reader = request.body!.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+            await reader.cancel();
+            throw new AccountError(413, 'payload_too_large', `Request body must be at most ${maxBytes} bytes`);
+        }
+        chunks.push(value);
+    }
+    return Buffer.concat(chunks);
+}
 
 export async function authEndpoint(request: Request, deps: AccountDeps): Promise<Response> {
     const path = new URL(request.url).pathname.replace(/^\/api\/auth/, '');
     if (!AUTH_ROUTES.some(r => r.method === request.method && r.path.test(path))) {
         throw new AccountError(404, 'not_found', 'Not found');
     }
+    let prepared: Request;
+    try {
+        prepared = await prepareAuthRequest(request, path, deps);
+    } catch (err) {
+        // Answered like Better Auth's own refusals: a response, not a throw.
+        if (err instanceof AccountError) return toErrorResponse(err, 'auth');
+        throw err;
+    }
+    return deps.auth.handler(prepared);
+}
+
+/**
+ * The request Better Auth sees: checked (same origin for what the site's own pages start,
+ * callbacks on this site, a size-limited body), with the client IP set by us.
+ */
+async function prepareAuthRequest(request: Request, path: string, deps: AccountDeps): Promise<Request> {
+    const url = new URL(request.url);
+    if (request.method === 'POST' && SAME_ORIGIN_POSTS.has(path)) {
+        assertSameOrigin(request, deps.config);
+        // The site's own pages always send JSON. Refusing anything else here also keeps
+        // Better Auth's default logger (which bypasses lib/auth/log.ts) out of the logs.
+        if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) {
+            throw new AccountError(415, 'unsupported_media_type', 'Content-Type must be application/json');
+        }
+    }
+    assertSiteQueryCallbacks(url.searchParams);
     // Replace, never trust: a client-supplied value must not choose its own rate-limit bucket.
     const headers = new Headers(request.headers);
     headers.delete(CLIENT_IP_HEADER);
     const ip = clientIp(request, deps.config);
     if (ip) headers.set(CLIENT_IP_HEADER, ip);
-    const init: RequestInit & { duplex?: 'half' } = { method: request.method, headers, redirect: 'manual' };
+    const init: RequestInit = { method: request.method, headers, redirect: 'manual' };
     if (request.body) {
-        init.body = request.body;
-        init.duplex = 'half';
+        const body = await readLimitedBody(request, AUTH_BODY_MAX_BYTES);
+        if (/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) {
+            let parsed: unknown = null;
+            try {
+                // Decoded the way request.json() does (a leading byte-order mark is dropped), so
+                // we check exactly what Better Auth will read.
+                parsed = JSON.parse(new TextDecoder().decode(body));
+            } catch {
+                /* Better Auth answers malformed JSON itself */
+            }
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) assertSiteCallbacks(parsed as Record<string, unknown>);
+        }
+        init.body = body as BodyInit;
+        headers.delete('content-length');
     }
-    return deps.auth.handler(new Request(request.url, init));
+    return new Request(url, init);
 }

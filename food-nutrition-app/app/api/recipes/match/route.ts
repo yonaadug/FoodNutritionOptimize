@@ -4,6 +4,7 @@ import { analyzeIngredient } from '@/lib/recipes/analyze';
 import { parseIngredientLine } from '@/lib/recipes/parse';
 import { parseMatchBody, recipesDb, RequestError, MAX_MATCH_BODY_BYTES } from '@/lib/recipes/request';
 import { handleRecipeError } from '@/lib/recipes/respond';
+import { PUBLIC_LIMITS, publicRoute } from '@/lib/security/public-route';
 
 export const runtime = 'nodejs';
 
@@ -13,7 +14,7 @@ export const runtime = 'nodejs';
  * 200: { ingredient: AnalyzedIngredient }. Rule-based parser and USDA matcher only: no AI, no cost.
  * Powers "Add an ingredient".
  */
-export async function POST(request: Request) {
+async function handle(request: Request) {
     try {
         const line = parseMatchBody(await readJsonBody(request, MAX_MATCH_BODY_BYTES));
         const parsed = parseIngredientLine(line);
@@ -25,3 +26,6 @@ export async function POST(request: Request) {
         return handleRecipeError(error, 'recipes/match');
     }
 }
+
+// Same-site and rate-limited before any work (lib/security/public-route.ts).
+export const POST = publicRoute({ scope: 'recipe-match', rule: PUBLIC_LIMITS.recipeMatch, sameSite: true }, handle);

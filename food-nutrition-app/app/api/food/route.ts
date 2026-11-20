@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFoodsByFdcIds, getFoodsByIds } from '@/lib/db';
 import { ApiError, handleError } from '@/lib/api';
+import { PUBLIC_LIMITS, publicRoute } from '@/lib/security/public-route';
 
 export const runtime = 'nodejs';
 
@@ -11,7 +12,7 @@ const MAX_IDS = 200;
  * GET /api/food?fdcIds=1,2,3     by FoodData Central id, which stays the same between database builds
  * 200: { foods } (unknown ids are omitted)
  */
-export async function GET(request: NextRequest) {
+async function handle(request: NextRequest) {
     try {
         const fdcParam = request.nextUrl.searchParams.get('fdcIds');
         const idsParam = fdcParam ?? request.nextUrl.searchParams.get('ids');
@@ -27,3 +28,6 @@ export async function GET(request: NextRequest) {
         return handleError(error, 'food');
     }
 }
+
+// Rate-limited per address before any work (lib/security/public-route.ts).
+export const GET = publicRoute({ scope: 'food', rule: PUBLIC_LIMITS.food }, handle);

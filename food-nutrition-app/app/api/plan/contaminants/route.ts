@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { plusRoute } from '@/lib/billing/server';
+import { checkPublicRequest, PUBLIC_LIMITS } from '@/lib/security/public-route';
+import { enforceUserLimit, USER_LIMITS } from '@/lib/security/user-limit';
 import { ApiError, handleError, readJsonBody } from '@/lib/api';
 import { getDb } from '@/lib/db';
 import { planContaminantsIn, planFdcIds, swapCandidatesIn, type SwapCandidate } from '@/lib/plan-contaminants';
@@ -46,4 +48,11 @@ async function handle(request: Request) {
 }
 
 // PLUS-GATE: planContaminants. Signed out: 401; a free account: 403 { code: 'plus_required' }.
-export const POST = plusRoute('planContaminants', request => handle(request));
+// Then, before any work: same-site and per-address checks (lib/security/public-route.ts) and a
+// per-account limit shared by every server instance (lib/security/user-limit.ts).
+export const POST = plusRoute('planContaminants', async (request, { userId }) => {
+    const refused = checkPublicRequest(request, { scope: 'plan-contaminants', rule: PUBLIC_LIMITS.planContaminants, sameSite: true });
+    if (refused) return refused;
+    await enforceUserLimit(userId, 'plan-contaminants', USER_LIMITS.planContaminants);
+    return handle(request);
+});

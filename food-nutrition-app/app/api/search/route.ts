@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { searchFoodGroups, searchFoods, searchGroupTypes, SEARCH_MAX_LIMIT, SEARCH_MAX_PAGE, SEARCH_MAX_QUERY_LENGTH } from '@/lib/db';
 import { ApiError, boolParam, handleError, intParam } from '@/lib/api';
+import { PUBLIC_LIMITS, publicRoute } from '@/lib/security/public-route';
 
 export const runtime = 'nodejs';
 
@@ -15,7 +16,7 @@ export const runtime = 'nodejs';
  * GET /api/search?q=...&group=1&key=<group key>  every matched type of one group
  * 200: { key, types }
  */
-export async function GET(request: NextRequest) {
+async function handle(request: NextRequest) {
     try {
         const params = request.nextUrl.searchParams;
         const query = params.get('q')?.trim() ?? '';
@@ -37,3 +38,6 @@ export async function GET(request: NextRequest) {
         return handleError(error, 'search');
     }
 }
+
+// Rate-limited per address before any work (lib/security/public-route.ts).
+export const GET = publicRoute({ scope: 'search', rule: PUBLIC_LIMITS.search }, handle);

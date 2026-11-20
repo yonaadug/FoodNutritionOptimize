@@ -1,7 +1,9 @@
 const path = require('path');
+const { PHASE_DEVELOPMENT_SERVER } = require('next/constants');
+const { securityHeaders } = require(path.join(__dirname, 'lib', 'security', 'headers.cjs'));
 
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+/** @type {(phase: string) => import('next').NextConfig} */
+const nextConfig = phase => ({
     // Self-contained server in .next/standalone (used by Electron and Docker).
     output: 'standalone',
 
@@ -42,6 +44,15 @@ const nextConfig = {
         // 'next-server' is the key Next uses for the server runtime's own trace.
         'next-server': ['**/node_modules/sharp/**/*', '**/node_modules/@img/**/*'],
     },
-};
+
+    // Don't advertise the framework.
+    poweredByHeader: false,
+
+    // CSP, framing, HSTS and the rest on every response, pages and API alike.
+    // lib/security/headers.cjs explains each one.
+    async headers() {
+        return [{ source: '/:path*', headers: securityHeaders({ dev: phase === PHASE_DEVELOPMENT_SERVER }) }];
+    },
+});
 
 module.exports = nextConfig;

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { AuthConfigError, loadAuthConfig } from './config';
 import { AccountError, assertSameOrigin, clientIp, rateLimitIp } from './http';
-import { pseudonym, scrub } from './log';
+import { authLogger, pseudonym, scrub } from './log';
 
 const SECRET = 'x'.repeat(40);
 const env = (values: Record<string, string>) => values as unknown as NodeJS.ProcessEnv;
@@ -125,6 +125,29 @@ describe('log privacy', () => {
         assert.ok(!out.includes('abc123'), out);
         assert.ok(!out.includes('zzz'), out);
         assert.ok(out.includes('callbackURL=/a'));
+    });
+
+    it("Better Auth's logger survives an Error as the message and prints no record fields", () => {
+        const lines: string[] = [];
+        const original = console.error;
+        console.error = (line: string) => { lines.push(line); };
+        try {
+            const err = Object.assign(new Error('refresh failed for jane@example.com'), { user: { email: 'jane@example.com' } });
+            authLogger.log('error', err);
+            authLogger.log('error', 'plain text for bob@example.com');
+        } finally {
+            console.error = original;
+        }
+        assert.equal(lines.length, 2);
+        assert.ok(lines.every(l => !l.includes('@example.com')), lines.join('\n'));
+        assert.match(lines[0], /Error: refresh failed for \[email\]/);
+    });
+
+    it('scrubs session cookies and bearer tokens quoted in an error', () => {
+        const out = scrub('bad cookie __Secure-md.session_token=s3cr3t.sig; other=1 and Authorization: Bearer abc.def-ghi');
+        assert.ok(!out.includes('s3cr3t'), out);
+        assert.ok(!out.includes('abc.def'), out);
+        assert.ok(out.includes('other=1'));
     });
 
     it('pseudonyms are stable, keyed and not reversible by guessing without the key', () => {

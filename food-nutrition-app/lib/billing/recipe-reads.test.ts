@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { harnessOn, signIn, SITE, type Harness } from '@/lib/auth/testing/harness';
-import type { AiProvider, RecipeInput } from '@/lib/ai/types';
+import { AiError, type AiProvider, type RecipeInput } from '@/lib/ai/types';
 import { openDatabase } from '@/lib/db';
 import { readTextBuiltin } from '@/lib/recipes/builtin';
 import { EntitlementStore } from '@/lib/user-store/entitlements';
@@ -308,6 +308,26 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
         await assert.rejects(readRecipeRequest(photoRequest(cookie, Buffer.from('not an image')), depsWith(s)));
         assert.equal(await usage(userId!), 0);
         assert.equal(s.calls.length, 0);
+    });
+
+    it('a read the model turned down still counts, so refused photos cannot be retried for free', async () => {
+        const s = spy();
+        const { cookie, userId } = await as('Plus active');
+        // The model (or the image check in lib/ai) looked and said no: those calls cost money.
+        for (const [code, message] of [['ai_refused', 'refused'], ['ai_not_food', 'not food'], ['ai_bad_output', 'not a recipe reply']] as const) {
+            const refusing: AiProvider = { ...s.provider, async readRecipe() { throw new AiError(code, message); } };
+            await assert.rejects(readRecipeRequest(photoRequest(cookie), depsWith(s, { provider: () => refusing })), { code });
+        }
+        // A reply with no ingredients is "not food" too.
+        const empty: AiProvider = { ...s.provider, async readRecipe() { return { recipe: { title: null, servings: null, ingredients: [] }, usage: null }; } };
+        await assert.rejects(readRecipeRequest(photoRequest(cookie), depsWith(s, { provider: () => empty })), { code: 'ai_not_food' });
+        assert.equal(await usage(userId!), 4);
+        // Our side failing (the model busy, slow or unreachable) gives the read back.
+        for (const code of ['ai_timeout', 'ai_rate_limited', 'ai_unavailable'] as const) {
+            const down: AiProvider = { ...s.provider, async readRecipe() { throw new AiError(code, 'down'); } };
+            await assert.rejects(readRecipeRequest(photoRequest(cookie), depsWith(s, { provider: () => down })), { code });
+        }
+        assert.equal(await usage(userId!), 4);
     });
 
     it('the daily AI budget still applies to Plus: a photo is a 503, unsure text falls back with a note', async () => {

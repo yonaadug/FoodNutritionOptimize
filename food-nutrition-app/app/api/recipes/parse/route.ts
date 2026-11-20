@@ -41,7 +41,7 @@ const deps = (): RecipeReadDeps => ({
  * Pasted text is read by the free built-in reader first. When that read is unsure, paid
  * Plus reads it with AI (one AI read); anyone else gets the built-in read with `aiNote`
  * (lib/billing/types.ts AiReadNote). Photos are read by AI, so they need paid Plus, and
- * use one AI read from the monthly allowance, given back if the read fails. All of it is
+ * use one AI read from the monthly allowance, given back if the model is busy, slow or down. All of it is
  * in lib/billing/recipe-reads.ts and lib/billing/ai-gate.ts.
  *
  * Errors: { error, code, details? }. 400; 401 sign_in_required; 403 plus_required (free,

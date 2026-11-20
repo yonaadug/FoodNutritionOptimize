@@ -122,6 +122,9 @@ async function builtinResponse(conn: Connection, builtin: BuiltinRead, note: AiR
     return json(result);
 }
 
+/** The model answered, but not with a recipe we can use: a 422 (not food, refused, rejected) or a bad reply. */
+const modelSaidNo = (error: unknown) => error instanceof AiError && (error.status === 422 || error.code === 'ai_bad_output');
+
 /** Errors other than the gate's are thrown (RequestError, AiError, ImageError, ApiError) for the route to answer. */
 export async function readRecipeRequest(request: Request, deps: RecipeReadDeps): Promise<Response> {
     const now = deps.now?.() ?? new Date();
@@ -194,8 +197,14 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
         });
         done = true;
         return json(result);
+    } catch (error) {
+        // The model (or the image check in lib/ai) looked and turned it down: not food, refused,
+        // or a reply that wasn't a recipe. That call was paid for, so the read counts; otherwise
+        // the same refused photo could be sent again and again for free.
+        if (release && modelSaidNo(error)) done = true;
+        throw error;
     } finally {
-        // An AI read that didn't produce a recipe doesn't count.
+        // Anything else that stopped the read (a bad upload, the model busy, slow or down) gives it back.
         if (release && !done) await release().catch(() => { /* best effort */ });
     }
 }

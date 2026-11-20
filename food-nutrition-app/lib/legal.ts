@@ -18,15 +18,15 @@
 export const LEGAL_DRAFT = true;
 
 /** When the current versions take effect. ISO date. Set the real date at launch. */
-export const LEGAL_EFFECTIVE_DATE = '2026-11-14';
+export const LEGAL_EFFECTIVE_DATE = '2026-11-20';
 
 /**
  * The version of each document a person agrees to. Any change here asks every account
  * to agree again at its next sign-in. Format: date, plus "-draft" while LEGAL_DRAFT.
  */
 export const POLICY_VERSIONS = {
-    terms: '2026-11-14-draft',
-    privacy: '2026-11-14-draft',
+    terms: '2026-11-20-draft',
+    privacy: '2026-11-20-draft',
     healthData: '2026-11-14-draft',
 } as const;
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { scrub } from '@/lib/auth/log';
 import { DatabaseUnavailableError } from './db';
 
 /**
@@ -42,8 +43,25 @@ export function handleError(err: unknown, context: string) {
         console.error(`[${context}] ${err.message}`);
         return jsonError(503, 'database_unavailable', 'Nutrition database is unavailable');
     }
-    console.error(`[${context}]`, err);
+    console.error(errorLogLine(err, context));
     return jsonError(500, 'internal_error', 'Internal server error');
+}
+
+/**
+ * One JSON line for an unexpected error: its name, its message scrubbed of emails and tokens
+ * and cut short (a message can quote request text), and where it was thrown. Never the whole
+ * error object, which can carry request data.
+ */
+export function errorLogLine(err: unknown, context: string): string {
+    const e = err instanceof Error ? err : null;
+    const frames = (e?.stack ?? '').split('\n').filter(l => /^\s+at /.test(l)).slice(0, 8).map(l => l.trim());
+    return JSON.stringify({
+        level: 'error',
+        context,
+        name: e?.name ?? typeof err,
+        message: scrub(String(e?.message ?? err)).slice(0, 300),
+        at: frames,
+    });
 }
 
 /**

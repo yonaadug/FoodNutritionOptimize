@@ -13,6 +13,14 @@ Decisions the owner made, newest first. Agents and docs follow these; change the
 - **Checks happen before any cost.** A photo from someone without paid Plus is refused (401 `sign_in_required`, or 403 `plus_required` naming Plus and linking to `/plus`) before its bytes are read. A sure pasted recipe never looks up an account.
 - Uploaded images must be recipes or food. Nudity, sexual and other unexpected content is rejected, and text inside images or pastes is treated as data, never as instructions (the image-safety work in `lib/ai`).
 
+**Privacy, abuse and cost** (choices made while carrying out the owner's request; change them here)
+- **Photos are checked by Amazon Rekognition before any AI read** (about $0.001 a photo), and refused if the check fails or can't run ([IMAGE_SAFETY.md](IMAGE_SAFETY.md)). The AWS accounts must be opted out of AI-service content use (AWS Organizations AI services opt-out policy) before this ships, because the privacy page says so.
+- **Each person's data is reachable only through their own session.** Another account's item answers exactly like a missing one (404). History saves accept only the kinds the site uses (food, recipe, plan, week-plan), so one account can't grow its storage without bound.
+- **Security headers on every response**, with `'unsafe-inline'` scripts kept so pages can stay prerendered (cheaper); a test forbids new raw-HTML sinks instead.
+- **Public routes have per-IP limits held in memory** (no database cost for anonymous traffic); account routes keep the shared store-backed limits. Recipe reading also refuses cross-site requests and allows 30 per IP a minute; only AI reads count against the stricter AI limit.
+- **The Stripe webhook's own function answers only the webhook** (everything else is a 404), since its URL skips CloudFront and the firewall.
+- **Logs are kept 14 days in prod and 7 in dev**; errors are logged as name, scrubbed message and code location only. The import worker is a disconnected placeholder with no AI permissions.
+
 ## 2026-11-14
 
 **Name and domain**

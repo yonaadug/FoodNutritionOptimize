@@ -133,12 +133,8 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
     if (!isImage && !/^application\/(.+\+)?json\b/i.test(type)) {
         return failure(415, 'unsupported_media_type', 'Send JSON { text }, or a photo as the body or in a multipart form');
     }
-    const limit = deps.rateLimit(request);
-    if (!limit.allowed) {
-        return failure(429, 'rate_limited', 'That\'s a lot of recipes in a short time. Please try again soon.', undefined, {
-            'Retry-After': String(limit.retryAfterSeconds),
-        });
-    }
+    // The per-IP AI limit counts AI reads only (below). Free built-in reads are limited per IP by
+    // the route's public-request check, so a shared address isn't blocked by other people's pastes.
     const accounts = async () => (hasSessionCookie(request) ? deps.accounts() : null);
 
     let release: (() => Promise<void>) | null = null;
@@ -150,6 +146,12 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
             const account = await accounts();
             const access = await checkAiAccess(request, account, now);
             if (!access.ok) return deny(access);
+            const limit = deps.rateLimit(request);
+            if (!limit.allowed) {
+                return failure(429, 'rate_limited', 'That\'s a lot of recipes in a short time. Please try again soon.', undefined, {
+                    'Retry-After': String(limit.retryAfterSeconds),
+                });
+            }
             if (deps.overBudget()) {
                 return failure(503, 'ai_busy', 'The recipe reader is at capacity for today. You can still add ingredients by hand.');
             }
@@ -173,6 +175,7 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
                 return builtinResponse(deps.db(), own, own.verdict.confident ? null : aiNoteFor(reason), started);
             };
             if (!access.ok) return await fallBack(access);
+            if (!deps.rateLimit(request).allowed) return await fallBack({ code: 'ai_busy' });
             if (deps.overBudget()) return await fallBack({ code: 'ai_busy' });
             const read = await reserveAiReadFor(account!, access, now);
             if (!read.ok) return await fallBack(read);

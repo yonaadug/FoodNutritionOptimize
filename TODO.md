@@ -52,6 +52,11 @@ Feature work is specified in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
 
 ## P0: owner actions
 
+- [ ] **Opt the AWS accounts out of AI-service content use before deploying photo moderation.** AWS may store and use
+      images sent to Rekognition to improve the service unless the account opts out. Attach an AWS Organizations
+      AI services opt-out policy (all services, or Rekognition) to the dev and prod accounts; the privacy page already
+      says the accounts are opted out (docs/LEGAL.md 8b).
+
 - [ ] **Register nutritiondictionary.com.** Available on 2026-11-14 (Route 53 confirmed): $16/yr at Route 53, $11.81 at
       Porkbun. The name is NutritionDictionary. No exact-match app, site or US trademark was found, but the name is
       descriptive, so it may be hard to register as your own trademark. Details in [docs/aws/DOMAIN.md](docs/aws/DOMAIN.md).
@@ -186,7 +191,8 @@ Feature work is specified in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
 - [ ] **Recipes, not built:** import by URL, cooking-loss adjustment, the Claude Platform on AWS provider, refusal
       fallback on Bedrock. HEIC photos are rejected outside Safari (the error now says to send a JPEG).
 - [ ] **Desktop app** shows "Sign in", which leads to "isn't available" in a packaged build. Needs a build flag.
-- [ ] **Food pages** have no CDN cache headers, so every view hits Lambda. Add CloudFront caching before launch.
+- [ ] **Food pages** have no CDN cache headers, so every view hits Lambda. Evaluated 2026-11-20, not done: options A-D in
+      [docs/aws/AWS_HOSTING_DESIGN.md §3.2.1](docs/aws/AWS_HOSTING_DESIGN.md) (the Free plan's managed policies and OAC limit what's safe).
 - [ ] **Links fetch ahead only on hover or keyboard focus** (2026-11-15, `lib/link-intent.ts`; home page 57 → 1 request).
       Watch on the live site: a phone tap on Plan, Recipes, methodology or a policy shows no skeleton, so a Lambda
       cold start would leave the old page up for a second (add skeletons if so); and each link a mouse passes over
@@ -243,6 +249,16 @@ Feature work is specified in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
   - Washington MHMDA consent and a consumer health data policy: drafted and recorded at sign-in, awaiting review
   - No ad or analytics pixels on health data (FTC Health Breach Notification Rule)
   - Auto-renewal disclosure and consent on the Plus checkout page (checklist on `/terms`)
+
+- [ ] **Security and image-safety follow-ups (2026-11-20 review):**
+  - Sign-in confirm page: show the masked email it signs in to, so a link someone else sent can't sign you in to their account unnoticed (login CSRF).
+  - CSP keeps `'unsafe-inline'` scripts (prerendered pages); move to nonces if pages become dynamic anyway.
+  - The in-memory public rate limiter clears itself at 10,000 tracked clients; CloudFront's per-IP rule is the global backstop.
+  - Rekognition thresholds (50%, knife rule 90%) were tuned on rendered images: re-tune from the `labels=` near misses in production logs. The injected-instruction pattern checks are English-only and a backstop.
+  - Free-plan WAF: whether a rate rule can be scoped to a path (`/api/recipes/parse`, `/api/auth/*`) is unverified; one dev deploy would settle it (docs/aws).
+  - Re-enable the import worker's SQS trigger and its alarms only with a real handler that enforces paid Plus and moderation.
+  - Copy: a Plus record whose cancel date has passed without a webhook says "once your Plus payment has gone through" (wrong reason; it fails closed).
+  - Retake docs/walkthrough recipe and account screenshots (photo panel and AI reads changed).
 
 ## P1: platform and code quality
 

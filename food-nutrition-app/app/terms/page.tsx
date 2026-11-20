@@ -112,7 +112,7 @@ export default function TermsPage() {
 
             <h2 id="plus">NutritionDictionary Plus</h2>
             <p>
-                Plus is an optional subscription that adds a monthly AI photo allowance, unlimited saved plans and recipes on every device, a week
+                Plus is an optional subscription that adds AI recipe reading (up to 50 photos or pasted recipes a month; not part of the free trial), unlimited saved plans and recipes on every device, a week
                 planner with a grocery list, and a contaminant check across a whole plan. Food pages, contaminant meters, the one-day planner,
                 pasted-text recipes and data export stay free.
             </p>

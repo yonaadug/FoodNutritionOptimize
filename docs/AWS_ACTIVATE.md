@@ -38,7 +38,7 @@ Incorporation isn't listed as a requirement.
 **Funding stage:** Pre-seed, self-funded. No outside funding. *(If the form insists on a "most recent funding date", use the date you started the project.)*
 
 **Product:**
-> NutritionDictionary is a free website for looking up what's in food. It covers about 9,400 USDA foods with full nutrient data, and shows per-serving levels of lead, cadmium, mercury, arsenic, pesticide residues and microplastics from FDA, EPA and USDA testing, with sources. A meal planner uses linear programming to find the fewest-calorie day that meets a person's nutrient goals from foods they choose. A recipe analyzer reads pasted text or a photo of a recipe card, matches each ingredient to USDA data, and shows nutrition per serving. A Plus subscription ($5.99/month or $39.99/year) adds a week planner with a grocery list, a contaminant check across a whole plan, more photo reads, and unlimited saved history.
+> NutritionDictionary is a free website for looking up what's in food. It covers about 9,400 USDA foods with full nutrient data, and shows per-serving levels of lead, cadmium, mercury, arsenic, pesticide residues and microplastics from FDA, EPA and USDA testing, with sources. A meal planner uses linear programming to find the fewest-calorie day that meets a person's nutrient goals from foods they choose. A recipe analyzer reads pasted text, matches each ingredient to USDA data, and shows nutrition per serving. A Plus subscription ($5.99/month or $39.99/year) adds a week planner with a grocery list, a contaminant check across a whole plan, AI recipe reading from photos (up to 50 a month), and unlimited saved history.
 
 **Target market:**
 > US adults who cook at home and want to understand the nutrients and contaminants in their food: people tracking micronutrients, planning meals around nutrient goals, or choosing lower-mercury and lower-arsenic foods. The core lookup is free and public; revenue comes from the Plus subscription.
@@ -47,4 +47,4 @@ Incorporation isn't listed as a requirement.
 > Pre-launch. The product is built and tested (about 1,000 automated tests) and is launching on AWS at nutritiondictionary.com. No users or revenue yet.
 
 **How you'll use the credits** (if asked):
-> Hosting on CloudFront, Lambda (container image), DynamoDB, SES and Route 53, and Amazon Bedrock (Claude Haiku and Sonnet, Amazon Nova) to read recipe photos into ingredient lists. Bedrock is our largest variable cost; the credits cover our first year of AI usage while we find paying users.
+> Hosting on CloudFront, Lambda (container image), DynamoDB, SES and Route 53, Amazon Bedrock (Google Gemma 3 and Amazon Nova) to read recipe photos into ingredient lists for Plus subscribers, and Amazon Rekognition to screen each photo first. Bedrock is our largest variable cost; the credits cover our first year of AI usage while we find paying users.

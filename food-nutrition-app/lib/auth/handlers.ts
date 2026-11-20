@@ -5,7 +5,7 @@ import type { StripeProvider } from '@/lib/billing/stripe-client';
 import { loadEntitlements, planSummary } from '@/lib/billing/summary';
 import { historyLimit } from '@/lib/billing/entitlements';
 import {
-    HISTORY_LIMITS, validateHistoryInput, validateItemId, validateKind,
+    HISTORY_LIMITS, SAVED_HISTORY_KINDS, validateHistoryInput, validateItemId, validateKind,
 } from '@/lib/user-store/history';
 import type { SingleTable } from '@/lib/user-store/table';
 import {
@@ -175,6 +175,9 @@ export async function postHistory(request: Request, deps: AccountDeps): Promise<
     const user = await requireUser(request, deps);
     await enforce(deps.table, 'write-user', user.id, RATE_RULES.writeUser, deps.config.secret);
     const input = validateHistoryInput(await readJson(request, HISTORY_LIMITS.bodyBytes));
+    if (!(SAVED_HISTORY_KINDS as readonly string[]).includes(input.kind)) {
+        throw new AccountError(400, 'invalid_request', `kind must be one of ${SAVED_HISTORY_KINDS.join(', ')}`, { field: 'kind' });
+    }
     const item = await deps.store.upsertHistory(user.id, input);
     return jsonOk({ item });
 }

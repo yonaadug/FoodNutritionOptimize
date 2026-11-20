@@ -343,11 +343,20 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
         assert.equal(await usage(userId!), 0);
     });
 
-    it('the per-IP limit applies to everyone, before any work', async () => {
+    it('the per-IP AI limit counts AI reads only', async () => {
         const s = spy();
-        const res = await readRecipeRequest(textRequest(undefined, { text: CONFIDENT }), depsWith(s, { rateLimit: () => ({ allowed: false, retryAfterSeconds: 9 }) }));
-        assert.equal(res.status, 429);
-        assert.equal(res.headers.get('retry-after'), '9');
+        const limited = { rateLimit: () => ({ allowed: false, retryAfterSeconds: 9 }) };
+        // A free built-in read isn't an AI read: the route's public per-IP check covers it.
+        assert.equal((await readRecipeRequest(textRequest(undefined, { text: CONFIDENT }), depsWith(s, limited))).status, 200);
+        const { cookie } = await as('Plus active');
+        const photo = await readRecipeRequest(photoRequest(cookie), depsWith(s, limited));
+        assert.equal(photo.status, 429);
+        assert.equal(photo.headers.get('retry-after'), '9');
+        // Unsure text over the limit still gets the built-in read, with a note.
+        const text = await (await readRecipeRequest(textRequest(cookie, { text: UNSURE }), depsWith(s, limited))).json();
+        assert.equal(text.provider, 'builtin');
+        assert.equal(text.aiNote.code, 'ai_busy');
+        assert.equal(s.calls.length, 0);
     });
 
     it('accounts down: a photo is a 503 and text falls back, with no AI', async () => {

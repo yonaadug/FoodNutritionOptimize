@@ -4,6 +4,7 @@ import { clientIp, getRateLimiter, overDailyBudget } from '@/lib/ai/rate-limit';
 import { getAccountDeps } from '@/lib/auth/server';
 import { readRecipeRequest, type RecipeReadDeps } from '@/lib/billing/recipe-reads';
 import { recipesDb } from '@/lib/recipes/request';
+import { checkPublicRequest } from '@/lib/security/public-route';
 import { handleRecipeError } from '@/lib/recipes/respond';
 
 export const runtime = 'nodejs';
@@ -50,6 +51,10 @@ const deps = (): RecipeReadDeps => ({
  * Retry-After), 502/503/504 (provider, or AI at capacity).
  */
 export async function POST(request: Request) {
+    // Like the other recipe routes: refuse what the browser marks as cross-site, and limit each
+    // address (free built-in reads included) before any other work.
+    const refused = checkPublicRequest(request, { scope: 'recipe-parse', rule: { limit: 30, windowSeconds: 60 }, sameSite: true });
+    if (refused) return refused;
     try {
         return await readRecipeRequest(request, deps());
     } catch (error) {

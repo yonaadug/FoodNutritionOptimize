@@ -109,6 +109,8 @@ for (const backend of backends) {
             const { cookie } = await newUser();
             const bad: [Record<string, unknown>, string][] = [
                 [{ kind: 'Bad Kind' }, 'kind'],
+                // Well formed but not a kind the site saves: one account can't invent kinds to grow its storage.
+                [{ kind: 'notes' }, 'kind'],
                 [{ itemId: 'has space' }, 'itemId'],
                 [{ title: '' }, 'title'],
                 [{ href: 'https://evil.example/' }, 'href'],

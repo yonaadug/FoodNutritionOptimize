@@ -23,6 +23,13 @@ export const HISTORY_LIMITS = {
 /** The kinds the UI has tabs for. Other validated kinds are stored and exported too. */
 export const KNOWN_HISTORY_KINDS = ['food', 'recipe', 'plan'] as const;
 
+/**
+ * The kinds the site saves (week plans too: lib/week-planner/history.ts). POST /api/history
+ * accepts only these, so one account can't grow its storage by inventing new kinds: each
+ * kind is capped (HISTORY_LIMITS), the number of kinds isn't.
+ */
+export const SAVED_HISTORY_KINDS = ['food', 'recipe', 'plan', 'week-plan'] as const;
+
 export interface HistoryInput {
     kind: string;
     itemId: string;

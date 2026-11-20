@@ -113,8 +113,8 @@ export default function RecipeStart({ error, errorCode = null, text, onTextChang
                                     <input className="sr-only" type="file" accept="image/*" onChange={onFile} />
                                 </label>
                             </div>
+                            <p className="tiny muted">Your photo is checked, then read by our AI provider. We only read recipes and food, and we don&apos;t store it.</p>
                         </PhotoPlusGate>
-                        <p className="tiny muted">Your photo goes to our AI provider to be read. We don&apos;t store it.</p>
                     </section>
 
                     <section className={`panel ${styles.photoCard}`} aria-labelledby="blank-title">

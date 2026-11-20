@@ -22,7 +22,7 @@ export interface CurrentUser {
     displayName: string;
     preferences: Record<string, unknown>;
     createdAt: string;
-    /** The plan, trial and photo quota (lib/billing/types.ts). Absent from older responses. */
+    /** The plan, trial and AI reads (PlanSummary.aiReads, lib/billing/types.ts). Absent from older responses. */
     plan?: PlanSummary | null;
 }
 

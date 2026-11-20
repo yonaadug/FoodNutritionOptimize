@@ -46,7 +46,7 @@ export default function PrivacyPage() {
                         <li>You can use the whole site without an account. Your planner, recent recipes and searches then stay in your browser.</li>
                         <li>With an account we keep your email address and the foods, recipes and plans you choose to keep, so you can see them on any device.</li>
                         <li>We don&apos;t sell your data, show ads, or use analytics or tracking pixels.</li>
-                        <li>Recipe photos and some pasted recipes are read by AI on Amazon Bedrock. We don&apos;t save the photos.</li>
+                        <li>For Plus subscribers, recipe photos and some pasted recipes are read by AI on Amazon Bedrock, after Amazon Rekognition checks each photo. We don&apos;t save the photos.</li>
                         <li>You can export or delete your account at any time. Deleted data leaves our backups within {RETENTION.backupsDays} days.</li>
                     </ul>
                 </Summary>
@@ -145,8 +145,10 @@ export default function PrivacyPage() {
 
             <h2 id="ai">Recipe photos, text and AI</h2>
             <p>
-                When you upload a recipe photo, or paste a recipe our built-in reader isn&apos;t sure about, we send it to Amazon Bedrock, an AWS
-                service, to read the ingredients. The text or photo is processed by AI models running on Amazon Bedrock: currently Google&apos;s
+                AI reading is part of the paid Plus plan. When a Plus subscriber uploads a recipe photo, or pastes a recipe our built-in reader
+                isn&apos;t sure about, we send it to Amazon Bedrock, an AWS service, to read the ingredients. Before a photo is read, Amazon
+                Rekognition, another AWS service, checks it for content that isn&apos;t a recipe or food, such as nudity or violence; a photo that
+                fails the check isn&apos;t read. The text or photo is processed by AI models running on Amazon Bedrock: currently Google&apos;s
                 Gemma 3, operated by AWS, with Amazon Nova as a backup. AWS is our processor for this; Google doesn&apos;t receive your recipe or
                 photo from us. AI reads can be wrong, so the page asks you to check every ingredient.
             </p>
@@ -161,9 +163,11 @@ export default function PrivacyPage() {
                     third-party model providers &quot;will not use any inputs to or outputs from Amazon Bedrock to train&quot; their models.
                     AWS&apos;s <Ext href="https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html">Bedrock data protection page</Ext> adds
                     that model providers &quot;don&apos;t have access to Amazon Bedrock logs or to customer prompts and completions&quot;.
+                    For the photo check, our AWS accounts are opted out of AWS using content processed by its AI services, Rekognition included,
+                    to develop or improve those services.
                 </li>
                 <li>Bedrock&apos;s model-invocation logging is off, so Bedrock doesn&apos;t keep a copy of the prompt or photo for us.</li>
-                <li>Our logs record only the model used, the time taken, the token count and the cost, never the recipe or the photo.</li>
+                <li>Our logs record only the model used, the time taken, the token count and the cost, never the recipe or the photo. The photo check logs only its result and the names of any labels it found.</li>
                 <li>If you&apos;re signed in, the analyzed recipe (title, ingredients, nutrition) is saved to your history so you can reopen it. The photo isn&apos;t.</li>
             </ul>
 
@@ -189,6 +193,11 @@ export default function PrivacyPage() {
                             <th scope="row">AWS: Amazon Bedrock</th>
                             <td>Reads recipe photos and some pasted recipes with AI models it runs (currently Google&apos;s Gemma 3, with Amazon Nova as a backup)</td>
                             <td>The photo or recipe text, with nothing that identifies you</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">AWS: Amazon Rekognition</th>
+                            <td>Checks each recipe photo for content that isn&apos;t allowed before an AI reads it</td>
+                            <td>The photo, with nothing that identifies you</td>
                         </tr>
                         <tr>
                             <th scope="row">Google</th>

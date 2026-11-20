@@ -143,7 +143,7 @@ Everything sits behind one `SingleTable` interface (`lib/user-store/table.ts`) w
 | `USER#<id>` | `HIST#<kind>#<itemId>` | history item | |
 | `USER#<id>` | `HISTCOUNT#<kind>` | item count, enforces the cap | |
 | `USER#<id>` | `ENT` | the plan record: trial start, Stripe customer, subscription id, status, price, interval, period end, cancel state, past-due and failed-payment times | |
-| `USER#<id>` | `USAGE#photo#<counter>` | AI photo reads: `free#yyyy-mm`, `plus#yyyy-mm` (UTC months) or `trial` | 400 days |
+| `USER#<id>` | `USAGE#photo#<counter>` | AI reads (photos and unsure pasted text), paid Plus only: `plus#yyyy-mm` (UTC months). Older `free#` and `trial` counters are no longer written | 400 days |
 | `STRIPECUS#<cus_id>` | `STRIPECUS` | points a Stripe customer to its user, for webhooks. Listed in the `ENT` item's `_ptrs`, so deletion removes it | |
 | `STRIPEEVT#<evt_id>` | `STRIPEEVT` | a processed webhook event (idempotency). Not personal data | 30 days |
 | `EMAIL#<email>` | `EMAIL` | points to the profile, guarantees one user per email | |
@@ -159,13 +159,13 @@ Lookups by email use small pointer items, not an index. An index can't enforce u
 
 Every account has a plan, worked out in `lib/billing/entitlements.ts` from the `ENT` item:
 
-| Plan | When | Photo reads | Plans and recipes shown |
+| Plan | When | AI reads | Plans and recipes shown |
 |---|---|---|---|
-| `trial` | the first 14 days, from the first time the app sees the account (a new account: its creation; an older one: its first visit after plans shipped) | 10 in total | all |
-| `plus` | the Stripe subscription is `active` or `trialing`, or `past_due` for up to 3 days | 50 a month | all |
-| `free` | otherwise | 3 a month (UTC months) | the newest 5 of each; older ones are kept and exported |
+| `trial` | the first 14 days, from the first time the app sees the account (a new account: its creation; an older one: its first visit after plans shipped) | none (since 2026-11-20) | all |
+| `plus` | the Stripe subscription is `active` or `trialing`, or `past_due` for up to 3 days | 50 a month, only while the payment is settled (`past_due`, `unpaid`, canceled or a stale period: none; `lib/billing/ai-gate.ts`) | all |
+| `free` | otherwise | none | the newest 5 of each; older ones are kept and exported |
 
-The `ENT` item is created on first sight, by `/api/me` or any check, which is what starts the trial. Only the Stripe webhook writes subscription fields. `GET /api/me` returns the plan as `user.plan` (no Stripe ids); in the browser, `usePlus()` in `components/billing/usePlus.ts` reads it. Photo reads need an account; pasted text never does and is never counted. Details and reasons: [STRIPE_PLAN.md §5](STRIPE_PLAN.md#5-whats-built).
+The `ENT` item is created on first sight, by `/api/me` or any check, which is what starts the trial. Only the Stripe webhook writes subscription fields. `GET /api/me` returns the plan as `user.plan` (no Stripe ids); in the browser, `usePlus()` in `components/billing/usePlus.ts` reads it. AI reads need a paid Plus account (`lib/billing/ai-gate.ts`): signed out is 401, free and trial are 403 `plus_required`. Pasted text is always read by the free built-in reader first and never needs an account; only when that read is unsure, and only for paid Plus, does it go to AI and count as an AI read. Every photo is checked by Amazon Rekognition before the AI sees it ([IMAGE_SAFETY.md](IMAGE_SAFETY.md)). Details and reasons: [STRIPE_PLAN.md §5](STRIPE_PLAN.md#5-whats-built).
 
 ## Going to production on AWS
 

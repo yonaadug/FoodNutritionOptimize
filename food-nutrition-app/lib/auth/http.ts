@@ -119,6 +119,17 @@ export function assertSameOrigin(request: Request, config: Pick<AuthConfig, 'ori
     throw new AccountError(403, 'forbidden', 'Cross-site request refused');
 }
 
+/**
+ * For reads of personal data. A page on another site can't read the answer to a fetch,
+ * but it can navigate the browser here, and SameSite=Lax sends the cookie with a top-level
+ * navigation (the export would download). The browser's own Sec-Fetch-Site says where the
+ * request started; typing the address ("none") and this site's pages pass.
+ */
+export function assertNotCrossSite(request: Request) {
+    const site = request.headers.get('sec-fetch-site');
+    if (site && site !== 'same-origin' && site !== 'none') throw new AccountError(403, 'forbidden', 'Cross-site request refused');
+}
+
 /** The first 64 bits of an IPv6 address: one home or VM usually controls a whole /64. */
 function ipv6Prefix(ip: string): string {
     const [head, tail = ''] = ip.split('::');

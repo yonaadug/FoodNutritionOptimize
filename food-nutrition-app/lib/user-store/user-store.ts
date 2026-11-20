@@ -193,7 +193,9 @@ export class UserStore {
     async clearHistory(userId: string, kind?: string): Promise<number> {
         const pk = userPk(userId);
         const removed = await this.deletePartition(pk, kind ? `${HIST_PREFIX}${kind}#` : HIST_PREFIX);
-        await this.deletePartition(pk, kind ? countSk(kind) : HISTCOUNT_PREFIX);
+        // One kind's counter by its exact key: as a prefix, HISTCOUNT#plan would also match HISTCOUNT#plan-x.
+        if (kind) await this.table.deleteMany([{ PK: pk, SK: countSk(kind) }]);
+        else await this.deletePartition(pk, HISTCOUNT_PREFIX);
         return removed;
     }
 

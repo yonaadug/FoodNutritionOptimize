@@ -367,7 +367,7 @@ On a phone, a day picker (Mon to Sun) shows one day at a time.
 ![The recipe start page](walkthrough/29-recipes-start.png)
 
 - **Paste a recipe,** then **Work out the nutrition.** **Try an example** fills in banana oat pancakes.
-- **Use a photo:** **Take a photo** or **Upload a photo.** It works best on a recipe card. A photo of a plate gives only a rough estimate.
+- **Use a photo** (marked **Plus**): **Take a photo** or **Upload a photo.** It works best on a recipe card. A photo of a plate gives only a rough estimate. Photos are read by AI, so they need a paid Plus subscription (since 2026-11-20). Signed out, the panel says to sign in, then choose Plus. On a free or trial account an upgrade card takes the buttons' place. On Plus the buttons work and a line shows the AI reads left this month (50 a month); a Plus account whose payment hasn't gone through is pointed to its account page.
 - **Start blank:** add ingredients one at a time.
 
 ### 7.2 Checking the ingredients
@@ -400,7 +400,9 @@ On a phone, a day picker (Mon to Sun) shows one day at a time.
 - If the newest USDA entry lacks a nutrient, the older entry for the same food fills it in. The value is marked **†**, and a note names the ingredients. Food pages and plans use the same values.
 - A Nutrition Facts label for one serving sits underneath.
 
-**Photos, in demo mode.** No AI is connected on a laptop, so any photo returns a built-in sample meal, and the page says so. A plated-meal result adds a warning and a calorie range ("Could be roughly 407 to 846 kcal"). **Show my photo** shows your picture. Pasted text is read by a simple built-in reader with its own Demo mode note.
+**Pasted recipes the built-in reader isn't sure of.** Paid Plus gets them read by AI, which uses one of the month's AI reads. Anyone else gets the built-in read with a warning: some ingredients may be missing or misread, check them below, and Plus can read tricky recipes like this with AI (with a **See what Plus adds** link).
+
+**Photos, in demo mode.** No AI is connected on a laptop, so on a Plus account any photo returns a built-in sample meal, and the page says so. A plated-meal result adds a warning and a calorie range ("Could be roughly 407 to 846 kcal"). **Show my photo** shows your picture. Pasted text is read by the built-in reader.
 
 ![A photo result in demo mode](walkthrough/34-recipes-photo-demo.png)
 

@@ -324,7 +324,20 @@ describe('sign-in endpoint hardening', () => {
         assert.equal(h.sent.length, 0, 'no link was sent for any of them');
     });
 
+    it('never hands the session token to page scripts (the cookie is httpOnly for a reason)', async () => {
+        const cookie = await signIn(h, 'token@example.com');
+        const token = decodeURIComponent(cookie.match(/session_token=([^;]+)/)![1]).split('.')[0];
+        for (const path of ['/api/auth/get-session', '/api/auth/list-sessions', '/api/auth/session']) {
+            const res = await auth(path, { cookie });
+            assert.equal(res.status, 404, path);
+            assert.ok(!(await res.text()).includes(token), `${path} must not echo the token`);
+        }
+        const me = await call(h, getMe, siteRequest('/api/me', { cookie }));
+        assert.ok(!(await me.text()).includes(token), '/api/me must not echo the token');
+    });
+
     it('checks every copy of a repeated callback in the query, not just the last', async () => {
+        const sentBefore = h.sent.length;
         for (const field of ['callbackURL', 'errorCallbackURL', 'newUserCallbackURL']) {
             const query = new URLSearchParams([['token', 'x'], [field, 'https://evil.example/'], [field, '/account']]);
             const verify = await auth(`/api/auth/magic-link/verify?${query}`);
@@ -332,7 +345,7 @@ describe('sign-in endpoint hardening', () => {
             const res = await auth(`/api/auth/sign-in/magic-link?${query}`, { method: 'POST', body: { email: 'x@example.com', callbackURL: '/account' } });
             assert.equal(res.status, 403, `sign-in ${field} repeated in the query`);
         }
-        assert.equal(h.sent.length, 0);
+        assert.equal(h.sent.length, sentBefore, 'no link was sent');
     });
 
     it('limits the size of sign-in bodies', async () => {

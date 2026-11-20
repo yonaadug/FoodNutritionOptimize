@@ -262,7 +262,8 @@ const AUTH_ROUTES: { method: string; path: RegExp }[] = [
     { method: 'GET', path: /^\/callback\/google$/ },
     { method: 'POST', path: /^\/callback\/google$/ },
     { method: 'POST', path: /^\/sign-out$/ },
-    { method: 'GET', path: /^\/get-session$/ },
+    // No GET /get-session: it answers with the raw session token, which would let any
+    // script on the page read what the httpOnly cookie hides. The site reads /api/me.
     { method: 'GET', path: /^\/error$/ },
 ];
 

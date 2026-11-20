@@ -156,7 +156,12 @@ for (const backend of backends) {
             const { user } = await (await call(deps, getMe, siteRequest('/api/me', { cookie }))).json();
             assert.equal(user.plan.plan, 'trial');
             assert.equal(user.plan.trial.daysLeft, 14);
-            assert.deepEqual(user.plan.photo, { limit: 10, used: 0, remaining: 10, period: 'trial', resetsAt: null });
+            // The trial has no AI reads (docs/DECISIONS.md, 2026-11-20).
+            assert.equal(user.plan.features.aiReads, false);
+            assert.equal(user.plan.features.weekPlanner, true);
+            assert.equal(user.plan.aiReads.limit, 0);
+            assert.equal(user.plan.aiReads.remaining, 0);
+            assert.equal('photo' in user.plan, false);
             assert.equal(user.plan.historyLimit, null);
             assert.equal(user.plan.billingAvailable, true);
             assert.equal(JSON.stringify(user.plan).includes('cus_'), false, 'no Stripe ids');

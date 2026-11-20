@@ -41,7 +41,7 @@ export default function PlusActions({ initial, signedIn: signedInOnServer, billi
     let status: string | null = null;
     if (!signedIn) {
         action = <IntentLink href={signInPath('/plus')} className="btn btn-primary btn-lg">Sign in to start your free trial</IntentLink>;
-        status = `New accounts get ${TRIAL_DAYS} days of Plus free. No card needed.`;
+        status = `New accounts get ${TRIAL_DAYS} days of Plus free, with no card. AI recipe reading starts when you subscribe.`;
     } else if (plan?.plan === 'plus') {
         action = <ManageSubscriptionButton primary />;
         status = sub?.currentPeriodEnd
@@ -56,7 +56,7 @@ export default function PlusActions({ initial, signedIn: signedInOnServer, billi
                 {busy ? 'Opening checkout…' : `Get Plus for ${price.label} a ${price.per}`}
             </button>
         );
-        if (plan?.plan === 'trial') status = `Your trial has ${plan.trial.daysLeft} ${plan.trial.daysLeft === 1 ? 'day' : 'days'} left. Subscribing starts billing today.`;
+        if (plan?.plan === 'trial') status = `Your trial has ${plan.trial.daysLeft} ${plan.trial.daysLeft === 1 ? 'day' : 'days'} left. Subscribing starts billing today and turns on AI recipe reading.`;
         else if (plan?.hasBillingAccount) status = 'Welcome back. Checkout is on Stripe, and you can cancel any time.';
         else status = 'Checkout is on Stripe. Cancel any time from your account.';
     }

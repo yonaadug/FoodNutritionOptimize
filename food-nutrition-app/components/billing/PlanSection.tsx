@@ -3,7 +3,8 @@
 import IntentLink from '@/components/ui/IntentLink';
 import { useState } from 'react';
 import Icon from '@/components/ui/Icon';
-import { FREE_HISTORY_LIMIT, PHOTO_LIMITS } from '@/lib/billing/entitlements';
+import { FREE_HISTORY_LIMIT } from '@/lib/billing/entitlements';
+import { PLUS_SUMMARY } from '@/lib/billing/features';
 import type { PlanSummary } from '@/lib/billing/types';
 import { openPortal, usePlus } from './usePlus';
 import styles from './billing.module.css';
@@ -15,9 +16,12 @@ export const planDate = (iso: string, withYear = true) => new Date(iso).toLocale
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
-export function photoLine(photo: PlanSummary['photo']): string {
-    if (photo.period === 'trial') return `${photo.used} of ${photo.limit} used in your trial`;
-    return `${photo.used} of ${photo.limit} used this month`;
+/** The "AI recipe reads" fact on /account. Only paid Plus has any. */
+export function aiReadsLine(plan: Pick<PlanSummary, 'plan' | 'features' | 'aiReads'>): string {
+    if (plan.features.aiReads) return `${plan.aiReads.used} of ${plan.aiReads.limit} used this month`;
+    if (plan.plan === 'plus') return 'Paused until your payment goes through';
+    if (plan.plan === 'trial') return 'Not in the trial: paid Plus only';
+    return 'Part of Plus';
 }
 
 /** "Manage subscription": opens the Stripe Customer Portal. */
@@ -44,7 +48,7 @@ export function ManageSubscriptionButton({ primary = false }: { primary?: boolea
     );
 }
 
-/** The plan panel on /account: trial days left, renewal or end date, photo reads, and the way to change it. */
+/** The plan panel on /account: trial days left, renewal or end date, AI reads, and the way to change it. */
 export default function PlanSection({ initial }: { initial: PlanSummary | null | undefined }) {
     const live = usePlus();
     const plan = live.plan ?? initial;
@@ -53,11 +57,12 @@ export default function PlanSection({ initial }: { initial: PlanSummary | null |
 
     let badge = 'Free';
     let title = 'Free plan';
-    let text: React.ReactNode = `Plus adds the week planner, the whole-plan contaminant check, ${PHOTO_LIMITS.plus.limit} photo reads a month, and all your saved plans and recipes.`;
+    let text: React.ReactNode = `Plus adds ${PLUS_SUMMARY}.`;
     if (plan.plan === 'trial') {
         badge = 'Trial';
         title = `Plus trial: ${days(plan.trial.daysLeft)} left`;
-        text = `Your trial ends on ${planDate(plan.trial.endsAt)}. After that you keep everything you've saved, and the free plan shows your newest ${FREE_HISTORY_LIMIT} plans and recipes. No card needed.`;
+        text = `Your trial ends on ${planDate(plan.trial.endsAt)}. After that you keep everything you've saved, and the free plan shows your newest ${FREE_HISTORY_LIMIT} plans and recipes. No card needed. `
+            + 'AI recipe reading (photos and tricky pasted recipes) isn\'t part of the trial: it comes with a paid Plus subscription.';
     } else if (plan.plan === 'plus') {
         badge = 'Plus';
         title = `Plus${sub?.interval === 'year' ? ', yearly' : sub?.interval === 'month' ? ', monthly' : ''}`;
@@ -68,7 +73,8 @@ export default function PlanSection({ initial }: { initial: PlanSummary | null |
         } else text = 'Thanks for supporting NutritionDictionary.';
     }
 
-    const fill = plan.photo.limit ? Math.min(100, Math.round((plan.photo.used / plan.photo.limit) * 100)) : 0;
+    const reads = plan.aiReads;
+    const fill = reads?.limit ? Math.min(100, Math.round((reads.used / reads.limit) * 100)) : 0;
 
     return (
         <section className="panel" aria-labelledby="plan-title" data-testid="plan-section" data-plan={plan.plan}>
@@ -87,9 +93,9 @@ export default function PlanSection({ initial }: { initial: PlanSummary | null |
 
             <div className={styles.facts}>
                 <div className={styles.fact}>
-                    <p className={styles.factLabel}>AI photo reads</p>
-                    <p className={styles.factValue} data-testid="photo-usage">{photoLine(plan.photo)}</p>
-                    <div className={styles.meter} aria-hidden="true"><div className={styles.meterFill} style={{ width: `${fill}%` }} /></div>
+                    <p className={styles.factLabel}>AI recipe reads</p>
+                    <p className={styles.factValue} data-testid="ai-reads-usage">{reads ? aiReadsLine(plan) : 'Part of Plus'}</p>
+                    {plan.features.aiReads && <div className={styles.meter} aria-hidden="true"><div className={styles.meterFill} style={{ width: `${fill}%` }} /></div>}
                 </div>
                 <div className={styles.fact}>
                     <p className={styles.factLabel}>Saved plans and recipes</p>

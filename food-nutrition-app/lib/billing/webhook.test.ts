@@ -68,6 +68,33 @@ for (const backend of backends) {
             assert.equal(await ents.userIdForCustomer('cus_c1'), userId);
         });
 
+        it('AI reads follow the verified webhook only: on when paid, off at once on past_due, unpaid or canceled', async () => {
+            const userId = await account();
+            await ents.linkCustomer(userId, 'cus_ai', false);
+            const ai = async () => (await planOf(userId)).features.aiReads;
+            assert.equal(await ai(), false, 'no subscription, no AI');
+            const sub = subscription({ customer: 'cus_ai', metadata: { userId } });
+            stripe.subscriptions.set(sub.id, sub);
+            // A forged event changes nothing.
+            const forged = event('customer.subscription.updated', sub);
+            assert.equal((await deliver(forged, signatureHeader(JSON.stringify(forged), 'whsec_forged'))).status, 400);
+            assert.equal(await ai(), false);
+            assert.equal((await deliver(event('customer.subscription.created', sub))).status, 200);
+            assert.equal(await ai(), true);
+            for (const status of ['past_due', 'unpaid', 'canceled'] as const) {
+                stripe.subscriptions.set(sub.id, { ...sub, status });
+                assert.equal((await deliver(event('customer.subscription.updated', { ...sub, status }))).status, 200);
+                assert.equal(await ai(), false, status);
+                stripe.subscriptions.set(sub.id, { ...sub, status: 'active' });
+                await deliver(event('customer.subscription.updated', sub));
+                assert.equal(await ai(), true, `active again after ${status}`);
+            }
+            // The event's own copy is never trusted: Stripe says canceled, whatever the event claims.
+            stripe.subscriptions.set(sub.id, { ...sub, status: 'canceled' });
+            await deliver(event('customer.subscription.updated', { ...sub, status: 'active' }));
+            assert.equal(await ai(), false);
+        });
+
         it('is idempotent: a redelivered event is skipped', async () => {
             const userId = await account();
             const sub = subscription({ customer: 'cus_c2' });

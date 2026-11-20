@@ -5,7 +5,8 @@ import type { ItemKey, SingleTable, TableItem } from './table';
  * Plan storage on the single table (docs/ACCOUNTS.md, "Storage"):
  *
  *   USER#<id>          ENT                     the entitlement record (lib/billing/entitlements.ts)
- *   USER#<id>          USAGE#photo#<counter>   AI photo reads: free#yyyy-mm, plus#yyyy-mm or trial; TTL 400 days
+ *   USER#<id>          USAGE#photo#<counter>   AI reads (photos and unsure pasted text): plus#yyyy-mm. Older
+ *                                             free#yyyy-mm and trial counters are left to expire; TTL 400 days
  *   STRIPECUS#<cus>    STRIPECUS               pointer from a Stripe customer to the user (webhooks)
  *   STRIPEEVT#<evt>    STRIPEEVT               a processed webhook event (idempotency); TTL 30 days
  *
@@ -108,7 +109,7 @@ export class EntitlementStore {
         return typeof item?.userId === 'string' ? item.userId : null;
     }
 
-    // ---- photo usage ----
+    // ---- AI read usage (photos and unsure pasted text) ----
 
     async usage(userId: string, counter: string): Promise<number> {
         const item = await this.table.get(usageKey(userId, counter));

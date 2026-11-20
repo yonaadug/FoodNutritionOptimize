@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Icon from '@/components/ui/Icon';
+import IntentLink from '@/components/ui/IntentLink';
+import type { AiReadNote } from '@/lib/billing/types';
 import { currentUserId, fetchHistoryItem, refreshCurrentUser, useCurrentUser } from '@/lib/auth/client';
 import { LOCAL_DATA_CLEARED_EVENT } from '@/lib/local-data';
 import { recipeFromHistory, recipeHref } from '@/lib/recipes/history';
@@ -11,8 +13,8 @@ import {
     saveRecent, setRowAmount, setRowFood, toRecord, type EditorState,
 } from '@/lib/recipes/editor';
 import { UNTITLED_RECIPE } from '@/lib/recipes/nutrition';
-import type { AnalyzedIngredient, AnalyzedRecipe, ParseResponse, RecipeFood, RecipeNutrition } from '@/lib/recipes/types';
-import { fetchFood, matchLine, parseImage, parseText } from './api';
+import type { AnalyzedIngredient, AnalyzedRecipe, RecipeFood, RecipeNutrition } from '@/lib/recipes/types';
+import { fetchFood, matchLine, parseImage, parseText, RecipeApiError, type ParseResult } from './api';
 import { downscaleForUpload } from './downscale';
 import IngredientTable from './IngredientTable';
 import RecipeStart from './RecipeStart';
@@ -86,7 +88,10 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
     const [readingPhoto, setReadingPhoto] = useState(false);
     const [openingSaved, setOpeningSaved] = useState(false);
     const [editor, setEditor] = useState<EditorState | null>(resumed?.editor ?? null);
-    const [error, setError] = useState<string | null>(null);
+    // An error to show on the start screen, with the API's code when there is one.
+    const [failure, setFailure] = useState<{ message: string; code: string | null } | null>(null);
+    // Why an unsure pasted recipe wasn't read with AI (not on this page's saved state: it's about this read only).
+    const [aiNote, setAiNote] = useState<AiReadNote | null>(null);
     const [photoUrl, setPhotoUrl] = useState<string | null>(null);
     const abort = useRef<AbortController | null>(null);
     const heading = useRef<HTMLHeadingElement>(null);
@@ -152,16 +157,20 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
         };
     }, [flushSave]);
 
-    const read = useCallback(async (run: (signal: AbortSignal) => Promise<ParseResponse>, isPhoto: boolean) => {
+    const read = useCallback(async (run: (signal: AbortSignal) => Promise<ParseResult>, isPhoto: boolean) => {
         abort.current?.abort();
         const controller = new AbortController();
         abort.current = controller;
-        setError(null);
+        setFailure(null);
+        setAiNote(null);
         setReadingPhoto(isPhoto);
         setOpeningSaved(false);
         setPhase('reading');
         try {
             const parsed = await run(controller.signal);
+            setAiNote(parsed.aiNote ?? null);
+            // An AI read used one of this month's AI reads: show the new count.
+            if (parsed.provider !== 'builtin' && currentUserId()) void refreshCurrentUser();
             const id = newId();
             shownId.current = id;
             setEditor(editorFromParse(parsed, id, new Date().toISOString()));
@@ -170,7 +179,7 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
             showInAddress(id);
         } catch (e) {
             if ((e as Error).name === 'AbortError') return;
-            setError((e as Error).message);
+            setFailure({ message: (e as Error).message, code: e instanceof RecipeApiError ? e.code : null });
             setPhase('start');
         }
     }, []);
@@ -186,13 +195,14 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
             try {
                 return await parseImage(await downscaleForUpload(file), signal);
             } finally {
-                if (currentUserId()) void refreshCurrentUser(); // the photo-read count changed (lib/billing/quota.ts)
+                if (currentUserId()) void refreshCurrentUser(); // the AI-read count changed (lib/billing/quota.ts)
             }
         }, true);
     }, [read]);
 
     const onBlank = useCallback(() => {
-        setError(null);
+        setFailure(null);
+        setAiNote(null);
         setPhotoUrl(null);
         const id = newId();
         shownId.current = id;
@@ -213,7 +223,8 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
         shownId.current = null;
         setEditor(null);
         setPhotoUrl(null);
-        setError(null);
+        setFailure(null);
+        setAiNote(null);
         setPhase('start');
     }, [flushSave]);
 
@@ -227,7 +238,8 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
         lastSaved.current = '';
         shownId.current = record.id;
         showInAddress(record.id);
-        setError(null);
+        setFailure(null);
+        setAiNote(null);
         setReadingPhoto(false);
         setOpeningSaved(true);
         setPhotoUrl(null);
@@ -240,7 +252,7 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
             setEditor(editorFromRecord(record, foods));
             setPhase('editing');
         } catch (e) {
-            setError((e as Error).message);
+            setFailure({ message: (e as Error).message, code: null });
             setPhase('start');
         }
     }, [flushSave]);
@@ -253,7 +265,8 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
             return;
         }
         shownId.current = id;
-        setError(null);
+        setFailure(null);
+        setAiNote(null);
         setOpeningSaved(true);
         setPhase('reading');
         const found = await fetchHistoryItem('recipe', id);
@@ -270,12 +283,12 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
             shownId.current = null;
             window.history.replaceState(window.history.state, '', '/recipes');
         }
-        setError(
+        setFailure({ code: null, message:
             found.status === 'signed-out' ? 'That recipe isn’t saved in this browser. Sign in to the account that saved it to open it here.'
                 : found.status === 'failed' ? 'We couldn’t open that recipe. Check your connection, then try again.'
                     : found.status === 'ok' ? 'That recipe was too long to keep in full, so it can only be opened in the browser where you made it.'
                         : 'We couldn’t find that recipe. It may have been removed.',
-        );
+        });
         setPhase('start');
     }, [onOpenRecent]);
 
@@ -307,7 +320,8 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
             setEditor(null);
             setDraft('');
             setPhotoUrl(null);
-            setError(null);
+            setFailure(null);
+            setAiNote(null);
             setPhase('start');
             emitRecents();
         };
@@ -355,7 +369,8 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
         return (
             <main className={`container ${styles.page}`}>
                 <RecipeStart
-                    error={error}
+                    error={failure?.message ?? null}
+                    errorCode={failure?.code ?? null}
                     text={draft}
                     onTextChange={setDraft}
                     recents={recents}
@@ -411,7 +426,7 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
                 </div>
             )}
 
-            <Notices state={editor!} photoUrl={photoUrl} />
+            <Notices state={editor!} photoUrl={photoUrl} aiNote={aiNote} />
 
             <div className={styles.editorGrid}>
                 <section className={`panel ${styles.editorMain}`} aria-label="Recipe details and ingredients">
@@ -463,10 +478,20 @@ function ServingsField({ servings, onChange }: { servings: number; onChange: (n:
     );
 }
 
-function Notices({ state, photoUrl }: { state: EditorState; photoUrl: string | null }) {
+function Notices({ state, photoUrl, aiNote }: { state: EditorState; photoUrl: string | null; aiNote: AiReadNote | null }) {
     const isPhoto = state.source === 'image';
     return (
         <div className={styles.notices}>
+            {aiNote && !isPhoto && (
+                <div className={styles.noticeWarn} role="note" data-testid="recipe-ai-note" data-code={aiNote.code}>
+                    <Icon name="alert" size={18} />
+                    <div>
+                        {aiNote.message}
+                        {aiNote.upgradeUrl === '/plus' && <>{' '}<IntentLink href="/plus">See what Plus adds</IntentLink></>}
+                        {aiNote.upgradeUrl === '/account' && <>{' '}<IntentLink href="/account">Go to your account</IntentLink></>}
+                    </div>
+                </div>
+            )}
             {isPhoto && state.platedMeal && (
                 <div className={styles.noticeWarn} role="note">
                     <Icon name="alert" size={18} />

@@ -27,6 +27,14 @@
 .noticeInfo > svg { flex: none; margin-top: 1px; }
 .notices { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
 .notices:empty { display: none; }
+.errorBox a, .noticeInfo a, .noticeWarn a { color: var(--primary); font-weight: 600; }
+.errorBox a { color: inherit; text-decoration: underline; }
+/* "Plus" next to a heading for a Plus-only feature. */
+.plusBadge {
+    display: inline-flex; align-items: center; flex: none; padding: 2px 10px;
+    border-radius: var(--radius-pill); background: var(--primary-soft); color: var(--primary);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+}
 
 .recents { margin-top: var(--space-5); max-width: 720px; }
 .recentList { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

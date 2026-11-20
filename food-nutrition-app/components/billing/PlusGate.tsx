@@ -47,12 +47,12 @@ export function PlusLocked({ feature, signedIn, compact = false }: { feature: Fe
             <p className={styles.gateTitle}><Icon name="sparkle" size={18} />{copy.name} is part of Plus</p>
             <p className={styles.gateText}>{copy.what}</p>
             <p className={styles.gateText}>
-                {signedIn
+                {signedIn || feature === 'aiReads'
                     ? `Plus is ${PRICES.month.label} a month or ${PRICES.year.label} a year.`
                     : `New accounts get ${TRIAL_DAYS} days of Plus free, with no card.`}
             </p>
             <div className={styles.gateActions}>
-                {!signedIn && <IntentLink href={signInPath(pathname)} className="btn btn-primary btn-sm">Sign in to try it</IntentLink>}
+                {!signedIn && <IntentLink href={signInPath(pathname)} className="btn btn-primary btn-sm">{feature === 'aiReads' ? 'Sign in' : 'Sign in to try it'}</IntentLink>}
                 <IntentLink href="/plus" className={`btn btn-sm ${signedIn ? 'btn-primary' : 'btn-secondary'}`}>See what Plus adds</IntentLink>
             </div>
         </section>

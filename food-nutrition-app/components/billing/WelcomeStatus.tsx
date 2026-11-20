@@ -48,7 +48,7 @@ export default function WelcomeStatus() {
             <h1 className={styles.planTitle}>{isPlus ? 'Welcome to Plus' : 'Payment received. Finishing setup…'}</h1>
             <p className={styles.planText}>
                 {isPlus
-                    ? 'The week planner, the whole-plan contaminant check, more photo reads and all your saved plans are ready.'
+                    ? 'The week planner, the whole-plan contaminant check, AI recipe reading and all your saved plans are ready.'
                     : waitedTooLong
                         ? 'This is taking longer than usual. Your plan updates on its own within a few minutes; check your account page then.'
                         : 'This usually takes a few seconds.'}

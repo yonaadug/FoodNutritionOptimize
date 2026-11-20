@@ -4,7 +4,7 @@ import PlusActions from '@/components/billing/PlusActions';
 import styles from '@/components/billing/billing.module.css';
 import Icon from '@/components/ui/Icon';
 import { getPageUser } from '@/lib/auth/pages';
-import { FREE_HISTORY_LIMIT, PHOTO_LIMITS, PRICES, TRIAL_DAYS } from '@/lib/billing/entitlements';
+import { AI_READ_LIMITS, FREE_HISTORY_LIMIT, PRICES, TRIAL_DAYS } from '@/lib/billing/entitlements';
 import { ALWAYS_FREE, FEATURE_COPY, FEATURE_ORDER } from '@/lib/billing/features';
 import { loadStripeConfig } from '@/lib/billing/stripe-config';
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
     title: 'Plus',
-    description: `NutritionDictionary Plus: a week planner with a grocery list, a contaminant check across a whole plan, ${PHOTO_LIMITS.plus.limit} AI photo reads a month and all your saved plans on every device. ${PRICES.month.label}/month or ${PRICES.year.label}/year.`,
+    description: `NutritionDictionary Plus: a week planner with a grocery list, a contaminant check across a whole plan, ${AI_READ_LIMITS.plus.limit} AI recipe reads a month (photos and tricky pasted recipes) and all your saved plans on every device. ${PRICES.month.label}/month or ${PRICES.year.label}/year.`,
     alternates: { canonical: '/plus' },
 };
 
@@ -27,7 +27,7 @@ export default async function PlusPage() {
                 <p className="eyebrow">NutritionDictionary Plus</p>
                 <h1 className={styles.heroTitle}>Plan your whole week</h1>
                 <p className={styles.heroText}>
-                    Plus adds planning over time and more AI help. Everything you use today stays free.
+                    Plus adds planning over time and AI recipe reading. Everything that&apos;s free today stays free.
                 </p>
             </header>
 
@@ -54,7 +54,7 @@ export default async function PlusPage() {
                         {ALWAYS_FREE.map(item => <li key={item}><Icon name="check" size={16} />{item}</li>)}
                     </ul>
                     <p className={styles.note}>
-                        A free account also gets {PHOTO_LIMITS.free.limit} photo reads a month and keeps your newest {FREE_HISTORY_LIMIT} plans and recipes on every device.
+                        A free account also keeps your newest {FREE_HISTORY_LIMIT} plans and recipes on every device.
                     </p>
                 </section>
             </div>
@@ -65,8 +65,16 @@ export default async function PlusPage() {
                     <div>
                         <h3>How does the trial work?</h3>
                         <p>
-                            Every new account gets {TRIAL_DAYS} days of Plus, with no card, including {PHOTO_LIMITS.trial.limit} photo reads.
+                            Every new account gets {TRIAL_DAYS} days of Plus, with no card: the week planner, the whole-plan contaminant check and all your saved plans.
                             When it ends you move to the free plan. Nothing is charged unless you subscribe.
+                        </p>
+                    </div>
+                    <div>
+                        <h3>Why isn&apos;t AI recipe reading in the trial?</h3>
+                        <p>
+                            Every AI read costs us money, so reading recipe photos, and pasted recipes our built-in reader isn&apos;t sure of, comes with a paid subscription:
+                            up to {AI_READ_LIMITS.plus.limit} a month. Pasted recipes our built-in reader handles stay free for everyone.
+                            We only read recipes and food: other photos are turned away.
                         </p>
                     </div>
                     <div>

@@ -28,6 +28,25 @@ function png(w: number, h: number, extra = ''): Uint8Array {
     return b;
 }
 
+/** A PNG with an animation control chunk (APNG) before its image data. */
+function apng(w: number, h: number): Uint8Array {
+    const chunk = (type: string, data: number[]) => {
+        const b = Buffer.alloc(12 + data.length);
+        b.writeUInt32BE(data.length, 0);
+        b.write(type, 4, 'latin1');
+        Buffer.from(data).copy(b, 8);
+        return b; // CRC left as zero: only the chunk layout matters here.
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0);
+    ihdr.writeUInt32BE(h, 4);
+    ihdr[8] = 8; ihdr[9] = 6;
+    return new Uint8Array(Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk('IHDR', [...ihdr]), chunk('acTL', [0, 0, 0, 2, 0, 0, 0, 0]), chunk('IDAT', [0]), chunk('IEND', []),
+    ]));
+}
+
 const PHOTO = makeJpeg(120, 90);
 const imageInput = (bytes: Uint8Array = PHOTO, mediaType: 'image/jpeg' | 'image/png' = 'image/jpeg'): RecipeInput =>
     ({ kind: 'image', base64: Buffer.from(bytes).toString('base64'), mediaType });
@@ -193,9 +212,27 @@ describe('moderated provider', () => {
         const result = await p.readRecipe(input);
         assert.deepEqual(events, ['moderation', 'model']);
         assert.deepEqual(Buffer.from(r.sent[0]), Buffer.from(PHOTO));
-        assert.equal(inner.calls[0].input, input);
+        assert.deepEqual(inner.calls[0].input, input);
         assert.equal(result.recipe.title, 'Toast');
         assert.deepEqual(r.spent, [MODERATION_PRICE_USD]);
+    });
+    it('sends the model the bytes it moderated, however the base64 was written', async () => {
+        const inner = fakeProvider();
+        const r = rekognition({ ModerationLabels: [] });
+        const canonical = Buffer.from(PHOTO).toString('base64');
+        // Line breaks, and a stray pad that some base64 decoders stop at and others skip.
+        const odd = `${canonical.slice(0, 40)}\n${canonical.slice(40)}=QUJD`;
+        await createModeratedProvider(inner, r.moderator).readRecipe({ kind: 'image', base64: odd, mediaType: 'image/jpeg' });
+        const sent = inner.calls[0].input as Extract<RecipeInput, { kind: 'image' }>;
+        assert.equal(sent.base64, Buffer.from(r.sent[0]).toString('base64'));
+        assert.deepEqual(Buffer.from(sent.base64, 'base64'), Buffer.from(r.sent[0]));
+    });
+    it('turns away an animated PNG, whose other frames Rekognition would not see', async () => {
+        const inner = fakeProvider();
+        const r = rekognition({ ModerationLabels: [] });
+        await assert.rejects(createModeratedProvider(inner, r.moderator).readRecipe(imageInput(apng(400, 300), 'image/png')), (e: ImageError) => e instanceof ImageError && e.status === 415);
+        assert.equal(r.sent.length, 0);
+        assert.equal(inner.calls.length, 0);
     });
     it('reads a cocktail photo that Rekognition labels as alcohol', async () => {
         const inner = fakeProvider();
@@ -241,6 +278,18 @@ describe('moderated provider', () => {
             assert.ok(Date.now() - started < 2_000);
             assert.equal(inner.calls.length, 0);
             assert.match(errors.join('\n'), /error=timeout/);
+        });
+        it('when Rekognition hangs and ignores the abort signal', async () => {
+            const inner = fakeProvider();
+            // A client that never settles and never looks at the signal (a hung connection or credential lookup).
+            const deaf: DetectModerationLabels = () => new Promise(() => { /* never answers */ });
+            const started = Date.now();
+            await assert.rejects(createModeratedProvider(inner, createRekognitionModerator({ detect: deaf, timeoutMs: 30 })).readRecipe(imageInput()), { code: 'ai_moderation_unavailable' });
+            assert.ok(Date.now() - started < 2_000);
+            const controller = new AbortController();
+            setTimeout(() => controller.abort(), 10);
+            await assert.rejects(createModeratedProvider(inner, createRekognitionModerator({ detect: deaf })).readRecipe(imageInput(), { signal: controller.signal }), { code: 'ai_moderation_unavailable' });
+            assert.equal(inner.calls.length, 0);
         });
         it('when the caller gives up during moderation', async () => {
             const inner = fakeProvider();

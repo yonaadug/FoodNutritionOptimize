@@ -7,9 +7,9 @@
  * - Dimensions are read from the header before decoding, so a small file that
  *   decompresses to a huge bitmap is rejected without allocating it.
  * - JPEG metadata (EXIF, which can include GPS location) is removed.
- * - Only JPEG and PNG are accepted: the image moderator (Amazon Rekognition,
+ * - Only JPEG and still PNG are accepted: the image moderator (Amazon Rekognition,
  *   lib/ai/moderation.ts) reads only those, and every photo is moderated before a
- *   model sees it. The browser re-encodes every photo it can decode as JPEG
+ *   model sees it. An animated PNG is refused: only its first frame is moderated. The browser re-encodes every photo it can decode as JPEG
  *   (components/recipes/downscale.ts), so WebP and GIF only arrive from direct API calls.
  * - Oversized JPEGs are shrunk with jpeg-js (pure JS, no native code, keeping the
  *   Lambda bundle small). next.config.js deliberately excludes sharp. PNGs pass
@@ -84,6 +84,24 @@ export function isHeif(b: Uint8Array): boolean {
     if (b.length < 12) return false;
     const box = String.fromCharCode(...b.subarray(4, 12));
     return box.startsWith('ftyp') && ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1'].includes(box.slice(4));
+}
+
+/**
+ * An animated PNG (APNG): an acTL chunk before the image data. Rekognition
+ * moderates only the default image, while other decoders may show the other
+ * frames, so these are turned away. The browser re-encodes every photo as a JPEG,
+ * so a real upload never is one.
+ */
+export function isAnimatedPng(b: Uint8Array): boolean {
+    const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let i = 8;
+    while (i + 8 <= b.length) {
+        const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+        if (type === 'acTL') return true;
+        if (type === 'IDAT' || type === 'IEND') return false;
+        i += 12 + view.getUint32(i);
+    }
+    return false;
 }
 
 /** Identify an image from its bytes. Null when it isn't a supported, readable image. */
@@ -188,7 +206,9 @@ export async function prepareImage(bytes: Uint8Array, maxUploadBytes: number = D
     if (!info && isHeif(bytes)) {
         throw new ImageError(415, 'That\'s an HEIC photo, which we can\'t read yet. Please send it as a JPEG: on an iPhone, share or export it as JPEG, or set Camera > Formats to Most Compatible.');
     }
-    if (!info || !MODERATED_TYPES.has(info.mediaType)) throw new ImageError(415, UNSUPPORTED_TYPE);
+    if (!info || !MODERATED_TYPES.has(info.mediaType) || (info.mediaType === 'image/png' && isAnimatedPng(bytes))) {
+        throw new ImageError(415, UNSUPPORTED_TYPE);
+    }
     const { mediaType, width, height } = info;
     if (!(width > 0 && height > 0) || width > MAX_DIMENSION_PX || height > MAX_DIMENSION_PX || (width * height) / 1e6 > MAX_DECODE_MEGAPIXELS) {
         throw new ImageError(413, 'That photo\'s dimensions are too large. Please use a smaller one.');

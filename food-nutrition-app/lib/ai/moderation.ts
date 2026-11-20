@@ -12,7 +12,7 @@
  * every caller of readRecipe gets it. The log has the decision and label names
  * only: never image bytes or recipe text. The whole pipeline: docs/IMAGE_SAFETY.md.
  */
-import { ImageError, MODERATED_TYPES, sniffImage, UNSUPPORTED_TYPE, type ImageInfo } from './image';
+import { ImageError, isAnimatedPng, MODERATED_TYPES, sniffImage, UNSUPPORTED_TYPE, type ImageInfo } from './image';
 import { AiError, type AiProvider, type AiResult, type ReadOptions, type RecipeInput } from './types';
 
 type Env = Record<string, string | undefined>;
@@ -191,6 +191,28 @@ export type DetectModerationLabels = (bytes: Uint8Array, options: { signal: Abor
 /** Rekognition errors that mean it couldn't read this image, rather than that it is down. */
 const IMAGE_ERRORS = new Set(['InvalidImageFormatException', 'ImageTooLargeException', 'InvalidParameterException']);
 
+/**
+ * Settle when the promise does, or reject with an AbortError once the signal
+ * fires, whether or not the client behind the promise listens to it. So the time
+ * limit holds even for a call stuck somewhere the SDK doesn't abort (a hung
+ * connection or credential lookup).
+ */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+    const abortError = () => Object.assign(new Error('The moderation call was stopped'), { name: 'AbortError' });
+    if (signal.aborted) {
+        promise.catch(() => { /* settled after we stopped waiting */ });
+        return Promise.reject(abortError());
+    }
+    return new Promise<T>((resolve, reject) => {
+        const onAbort = () => reject(abortError());
+        signal.addEventListener('abort', onAbort, { once: true });
+        promise.then(
+            v => { signal.removeEventListener('abort', onAbort); resolve(v); },
+            e => { signal.removeEventListener('abort', onAbort); reject(e); },
+        );
+    });
+}
+
 export interface RekognitionModeratorOptions {
     detect: DetectModerationLabels;
     timeoutMs?: number;
@@ -209,9 +231,10 @@ export function createRekognitionModerator({ detect, timeoutMs = DEFAULT_MODERAT
                 throw new ImageError(415, 'That photo is too small to read. Please use a larger one.');
             }
             const timeout = AbortSignal.timeout(timeoutMs);
+            const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
             let reply: ModerationResponse;
             try {
-                reply = await detect(image.bytes, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+                reply = await untilAborted(detect(image.bytes, { signal: stop }), stop);
             } catch (e) {
                 const name = (e as { name?: unknown } | null)?.name;
                 const safe = typeof name === 'string' ? logName(name) : 'Error';
@@ -353,8 +376,8 @@ export function createModeratedProvider(inner: AiProvider, moderator: ImageModer
         const started = now();
         const bytes = new Uint8Array(Buffer.from(input.base64, 'base64'));
         const info = sniffImage(bytes);
-        // The bytes moderated are exactly the bytes the model would get, and they must be what they claim.
-        if (!info || !MODERATED_TYPES.has(info.mediaType) || info.mediaType !== input.mediaType) {
+        // The bytes moderated are exactly the bytes the model gets, and they must be what they claim.
+        if (!info || !MODERATED_TYPES.has(info.mediaType) || info.mediaType !== input.mediaType || (info.mediaType === 'image/png' && isAnimatedPng(bytes))) {
             console.warn(`[moderation] moderator=${moderator.name} decision=reject reason=unsupported_type`);
             throw new ImageError(415, UNSUPPORTED_TYPE);
         }
@@ -374,7 +397,10 @@ export function createModeratedProvider(inner: AiProvider, moderator: ImageModer
         }
         const left = Math.max(0, deadlineMs - (now() - started));
         const budgetMs = Math.min(left, options.budgetMs ?? Infinity);
-        return inner.readRecipe(input, Number.isFinite(budgetMs) ? { ...options, budgetMs } : options);
+        // Re-encoded from the moderated bytes, so a base64 string that decoders read
+        // differently (stray padding, junk characters) can't show the model another image.
+        const checked: RecipeInput = { kind: 'image', mediaType: info.mediaType, base64: Buffer.from(bytes).toString('base64') };
+        return inner.readRecipe(checked, Number.isFinite(budgetMs) ? { ...options, budgetMs } : options);
     }
     return { name: inner.name, model: inner.model, readRecipe, ...(inner.rerank ? { rerank: inner.rerank } : {}) };
 }

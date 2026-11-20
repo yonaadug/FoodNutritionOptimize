@@ -769,6 +769,22 @@ describe('images', () => {
         assert.equal((await prepareImage(pngHeader(640, 480))).mediaType, 'image/png');
         assert.equal((await prepareImage(makeJpeg(64, 48))).mediaType, 'image/jpeg');
     });
+    it('turns away an animated PNG: only its first frame would be moderated', async () => {
+        const chunk = (type: string, data: number[]) => {
+            const b = Buffer.alloc(12 + data.length);
+            b.writeUInt32BE(data.length, 0);
+            b.write(type, 4, 'latin1');
+            Buffer.from(data).copy(b, 8);
+            return b;
+        };
+        const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        const ihdr = chunk('IHDR', [0, 0, 1, 0x90, 0, 0, 1, 0x2c, 8, 6, 0, 0, 0]);
+        const animated = new Uint8Array(Buffer.concat([sig, ihdr, chunk('tEXt', [0x61]), chunk('acTL', [0, 0, 0, 2, 0, 0, 0, 0]), chunk('IDAT', [0]), chunk('IEND', [])]));
+        await assert.rejects(prepareImage(animated), (e: ImageError) => e.status === 415 && /JPEG or PNG/.test(e.message));
+        // A plain PNG with the same chunks but no animation is fine.
+        const still = new Uint8Array(Buffer.concat([sig, ihdr, chunk('tEXt', [0x61]), chunk('IDAT', [0]), chunk('IEND', [])]));
+        assert.equal((await prepareImage(still)).mediaType, 'image/png');
+    });
     it('removes EXIF from a JPEG and keeps it decodable', () => {
         const j = withExif(makeJpeg(32, 32));
         assert.match(Buffer.from(j).toString('latin1'), /GPS-LOCATION-SECRET/);

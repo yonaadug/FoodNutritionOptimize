@@ -30,7 +30,7 @@ export default function PhotoPlusGate({ children }: { children: React.ReactNode 
             <div className={`${styles.gate} ${styles.gateCompact}`} data-testid="photo-sign-in">
                 <p className={styles.gateTitle}><Icon name="sparkle" size={18} />Photo reading is part of Plus</p>
                 <p className={styles.gateText}>
-                    We read photos with AI, which is part of Plus ({PRICES.month.label} a month, {AI_READ_LIMITS.plus.limit} AI reads).
+                    We read photos with AI, which is part of Plus: up to {AI_READ_LIMITS.plus.limit} AI reads a month for {PRICES.month.label}.
                     Sign in, then choose Plus.
                 </p>
                 <div className={styles.gateActions}>

@@ -4,8 +4,8 @@ import { aiReadAllowance, type Entitlements } from './entitlements';
 /**
  * AI reads per account (docs/STRIPE_PLAN.md, "Limits"): a cost cap on paid Plus, which is
  * the only plan with any. A read reserves one unit with an atomic increment before the
- * model is called, so concurrent requests can't overshoot, and gives it back if the read
- * fails. Pasted text the built-in reader handles never comes here.
+ * model is called, so concurrent requests can't overshoot. The caller gives it back when the
+ * read fails on our side, not when the model turned it down (lib/billing/recipe-reads.ts). Pasted text the built-in reader handles never comes here.
  */
 
 export interface AiReadUsage {

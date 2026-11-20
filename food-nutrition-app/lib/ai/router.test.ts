@@ -251,6 +251,20 @@ describe('model routing time limits', () => {
         assert.equal(nova.calls.length, 0);
     });
 
+    it('counts time the caller already spent (image moderation) against the deadline', async () => {
+        let t = 0;
+        const gemma: AiProvider = { name: 'bedrock', model: 'gemma', async readRecipe() { t += 20_000; throw denied(); } };
+        const nova = fake('nova', recipe());
+        const router = createRoutedProvider({ primary: gemma, escalation: null, fallback: nova, deadlineMs: 23_000, now: () => t });
+        // With the whole 23 s, Nova would get 3 s; with 21.5 s left after moderation it gets too little and is skipped.
+        await assert.rejects(router.readRecipe(TEXT, { budgetMs: 21_500 }), { code: 'ai_unavailable' });
+        assert.equal(nova.calls.length, 0);
+        t = 0;
+        const again = createRoutedProvider({ primary: { ...gemma }, escalation: null, fallback: nova, deadlineMs: 23_000, now: () => t });
+        assert.ok((await again.readRecipe(TEXT, { budgetMs: 99_000 })).recipe);
+        assert.equal(nova.calls.length, 1);
+    });
+
     it('does not fall back once the caller has given up', async () => {
         const nova = fake('nova', recipe());
         const caller = new AbortController();

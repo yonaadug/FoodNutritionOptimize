@@ -7,9 +7,13 @@
  * - Dimensions are read from the header before decoding, so a small file that
  *   decompresses to a huge bitmap is rejected without allocating it.
  * - JPEG metadata (EXIF, which can include GPS location) is removed.
+ * - Only JPEG and PNG are accepted: the image moderator (Amazon Rekognition,
+ *   lib/ai/moderation.ts) reads only those, and every photo is moderated before a
+ *   model sees it. The browser re-encodes every photo it can decode as JPEG
+ *   (components/recipes/downscale.ts), so WebP and GIF only arrive from direct API calls.
  * - Oversized JPEGs are shrunk with jpeg-js (pure JS, no native code, keeping the
- *   Lambda bundle small). next.config.js deliberately excludes sharp. Other formats
- *   pass through when they fit, since Claude downsamples what it receives.
+ *   Lambda bundle small). next.config.js deliberately excludes sharp. PNGs pass
+ *   through when they fit, since the models downsample what they receive.
  */
 import type { ImageMediaType } from './types';
 
@@ -163,6 +167,10 @@ export function fitWithin(width: number, height: number, maxEdge: number): { wid
     return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+/** The formats Amazon Rekognition moderates, and so the only ones a model is sent. */
+export const MODERATED_TYPES: ReadonlySet<ImageMediaType> = new Set<ImageMediaType>(['image/jpeg', 'image/png']);
+export const UNSUPPORTED_TYPE = 'We can read JPEG or PNG photos. Please try one of those.';
+
 export interface PreparedImage {
     base64: string;
     mediaType: ImageMediaType;
@@ -180,7 +188,7 @@ export async function prepareImage(bytes: Uint8Array, maxUploadBytes: number = D
     if (!info && isHeif(bytes)) {
         throw new ImageError(415, 'That\'s an HEIC photo, which we can\'t read yet. Please send it as a JPEG: on an iPhone, share or export it as JPEG, or set Camera > Formats to Most Compatible.');
     }
-    if (!info) throw new ImageError(415, 'We can read JPEG, PNG, WebP or GIF photos. Please try one of those.');
+    if (!info || !MODERATED_TYPES.has(info.mediaType)) throw new ImageError(415, UNSUPPORTED_TYPE);
     const { mediaType, width, height } = info;
     if (!(width > 0 && height > 0) || width > MAX_DIMENSION_PX || height > MAX_DIMENSION_PX || (width * height) / 1e6 > MAX_DECODE_MEGAPIXELS) {
         throw new ImageError(413, 'That photo\'s dimensions are too large. Please use a smaller one.');

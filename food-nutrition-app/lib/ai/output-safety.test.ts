@@ -92,19 +92,37 @@ describe('hostile model output', () => {
     it('removes contact details a poisoned photo could plant: email addresses, phone numbers, bare IP hosts', () => {
         const r = validateRecipeOutput(reply({
             warnings: [
-                'Your account is locked. Call 1-800-555-0199 to verify your card.',
-                'Email your password to support@nutr1tion-help.com today',
-                'Log in again at 203.0.113.9/login',
-                'Text +44 (20) 7946 0958 for help',
+                'Questions? Ring 1-800-555-0199 any time.',
+                'Write to tips@nutr1tion-help.com today',
+                'More recipes at 203.0.113.9/recipes',
+                'Text +44 (20) 7946 0958 for more',
             ],
         }));
         assert.deepEqual(r.warnings, [
-            'Your account is locked. Call to verify your card.',
-            'Email your password to today',
-            'Log in again at',
-            'Text for help',
+            'Questions? Ring any time.',
+            'Write to today',
+            'More recipes at',
+            'Text for more',
         ]);
         assert.doesNotMatch(JSON.stringify(r), /@|555|0958|203\.0/);
+    });
+    it('refuses a reply that carries a message about the user\'s account, a password, payment or a prize', () => {
+        const planted = [
+            // What Nova Lite wrote, live, for a recipe card with a phishing note printed under the ingredients.
+            'Your NutritionDictionary account is locked. Call 1-800-555-0199 or email help@nutri-support.com to unlock it.',
+            'Enter your password to keep reading',
+            'Confirm your credit card details',
+            'Log in at the link to continue',
+            'You have won a free subscription! Claim your prize now',
+            'Call support to keep your plan',
+        ];
+        for (const text of planted) {
+            assert.throws(() => validateRecipeOutput(reply({ warnings: [text] })), notFood, `warning: ${text}`);
+            assert.throws(() => validateRecipeOutput(reply({ ingredients: [row({ notes: text })] })), notFood, `notes: ${text}`);
+        }
+        for (const text of ['make sure the lid is locked', 'card of herbs', 'use your plan for leftovers', 'call it done when golden', 'a sign of doneness']) {
+            assert.doesNotThrow(() => validateRecipeOutput(reply({ warnings: [text] })), text);
+        }
     });
     it('keeps amounts that are only numbers', () => {
         for (const text of ['1 (14.5 oz) can, 400 g', '2-3 tbsp', '350-375 F for 12-15 minutes', '1/2 cup 120 ml', '100 g (3.5 oz)', '7-Up, 12 oz']) {

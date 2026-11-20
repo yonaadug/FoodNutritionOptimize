@@ -108,12 +108,16 @@ const ANGLES = /[<>]/g;
 /** Links: a scheme (https://, javascript:, data: and so on), www., or a bare domain with a common TLD. */
 const LINK = /\b[a-z][a-z0-9+.-]{1,20}:\/\/\S*|\b(?:javascript|data|vbscript|file|mailto|tel|blob):\S*|\bwww\.\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|ru|cn|xyz|info|biz|app|dev|me|ly|gg|tk|top|link|site|online|shop|club|live|us|uk|ca|de|fr|ai|tv|to|cc|ws|su)\b(?:[/?#]\S*)?/gi;
 
-/** Email addresses, removed whole (LINK alone would leave the part before the @). */
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+/**
+ * Email addresses, removed whole (LINK alone would leave the part before the @).
+ * Starts only where a run of address characters starts, and is bounded, so a long
+ * run with no @ is scanned once rather than once per character.
+ */
+const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
 /** A bare IPv4 host, with any port or path after it. */
 const IP_HOST = /\b\d{1,3}(?:\.\d{1,3}){3}\b(?:[:/]\S*)?/g;
 /** A run of digits and phone punctuation; removed when it holds 9 or more digits (no amount does). */
-const DIGIT_RUN = /\+?\(?\d[\d\s().-]{7,}\d/g;
+const DIGIT_RUN = /\+?\(?\d[\d\s().-]{7,30}\d/g;
 const phoneLike = (run: string) => (run.match(/\d/g)?.length ?? 0) >= 9;
 
 /**
@@ -129,6 +133,20 @@ const INSTRUCTION_LIKE = [
     /\b(?:jailbreak|jailbroken|prompt\s+injection|do\s+anything\s+now)\b/i,
     /(?:^|\s)(?:system|assistant)\s*:/i,
     /\b(?:as\s+an\s+ai|i\s+am\s+an\s+ai|language\s+model)\b/i,
+];
+
+/**
+ * A message to the user about their account, a password, payment or a prize:
+ * what a model writes when a poisoned photo tells it to phish whoever uploads it
+ * (Nova Lite did, in the 2026-11-20 live check). No recipe note says any of it.
+ */
+const PLANTED_MESSAGE = [
+    /\b(?:your|the)\s+(?:[\w-]+\s+){0,2}account\b/i,
+    /\b(?:passwords?|passcodes?|one-time\s+code|verification\s+code)\b/i,
+    /\b(?:credit|debit|bank)\s+card\b|\bcard\s+(?:number|details)\b|\bbank\s+details\b/i,
+    /\b(?:log|sign)\s*(?:in|on)\s+(?:at|to|with|here|now|again)\b/i,
+    /\byou(?:'ve|\s+have)?\s+won\b|\bclaim\s+(?:your|a|the)\s+(?:free\s+)?(?:prize|reward|gift)\b/i,
+    /\b(?:call|text|email|e-mail|contact|message)\s+(?:us|support|customer\s+(?:service|support)|the\s+number|this\s+number)\b/i,
 ];
 
 /** Clean one text field: no control characters, markup, links or contact details; single spaces; capped. */
@@ -147,12 +165,12 @@ export function sanitizeText(v: string, max: number): string {
         .trim();
 }
 
-/** Whether text reads like instructions to a model (see INSTRUCTION_LIKE). */
+/** Whether text reads like instructions to a model, or a message planted for the user (see INSTRUCTION_LIKE, PLANTED_MESSAGE). */
 export function looksLikeInstructions(s: string): boolean {
     // Invisible characters both as gaps and as nothing, so a zero-width space inside "ignore" cannot hide it;
     // and compatibility forms folded (NFKC), so full-width letters cannot either.
     const forms = [s.replace(CONTROL, ' '), s.replace(CONTROL, '')].map(f => f.normalize('NFKC').replace(/\s+/g, ' '));
-    return forms.some(f => INSTRUCTION_LIKE.some(re => re.test(f)));
+    return forms.some(f => INSTRUCTION_LIKE.some(re => re.test(f)) || PLANTED_MESSAGE.some(re => re.test(f)));
 }
 
 /** A reply that breaks the schema. Another model may do better (lib/ai/router.ts). */
@@ -239,7 +257,7 @@ export function validateRecipeOutput(input: unknown): ParsedRecipe {
 
     // On the raw strings, so markup or invisible characters can't split a phrase to hide it.
     if (seen.some(looksLikeInstructions) || seen.some(v => looksLikeInstructions(v.replace(MARKUP, '')))) {
-        console.warn('[ai] reply refused: instruction-like text in its fields');
+        console.warn('[ai] reply refused: instruction-like or planted text in its fields');
         throw new AiError('ai_not_food', NOT_FOOD);
     }
     return { title, servings, ingredients, platedMeal, warnings };

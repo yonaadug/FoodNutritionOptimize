@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    entitlementsFor, FEATURES, has, monthKey, nextMonthStart, PAST_DUE_GRACE_DAYS, photoAllowance, subscriptionGrantsPlus, TRIAL_DAYS,
-    type EntitlementRecord,
+    aiReadAllowance, entitlementsFor, FEATURES, has, monthKey, nextMonthStart, paidForAi, PAST_DUE_GRACE_DAYS, STALE_PERIOD_DAYS,
+    subscriptionGrantsPlus, TRIAL_DAYS, type EntitlementRecord,
 } from './entitlements';
 
 const DAY = 86_400_000;
@@ -12,10 +12,10 @@ const after = (days: number, from = start) => new Date(Date.parse(from) + days *
 const record = (extra: Partial<EntitlementRecord> = {}): EntitlementRecord => ({ trialStartedAt: start, ...extra });
 
 describe('entitlementsFor: the plan', () => {
-    it('a new account is on the 14-day trial, with every Plus feature', () => {
+    it('a new account is on the 14-day trial, with every Plus feature except AI reads', () => {
         const ent = entitlementsFor(record(), at(start));
         assert.equal(ent.plan, 'trial');
-        for (const f of FEATURES) assert.equal(has(ent, f), true, f);
+        for (const f of FEATURES) assert.equal(has(ent, f), f !== 'aiReads', f);
         assert.equal(ent.trial?.endsAt, '2026-11-28T12:00:00.000Z');
         assert.equal(ent.trial?.daysLeft, 14);
     });
@@ -44,6 +44,8 @@ describe('entitlementsFor: the plan', () => {
         }
         const plus = entitlementsFor(record({ subscriptionId: 'sub_1', subscriptionStatus: 'active' }), after(60));
         for (const f of FEATURES) assert.equal(has(plus, f), true, f);
+        // A Stripe-side trial hasn't been paid for: Plus, but no AI.
+        assert.equal(has(entitlementsFor(record({ subscriptionId: 'sub_1', subscriptionStatus: 'trialing' }), after(60)), 'aiReads'), false);
     });
 
     it('a cancelled subscription falls back to the trial if it is still running, else free', () => {
@@ -61,6 +63,8 @@ describe('entitlementsFor: the plan', () => {
         assert.equal(entitlementsFor(pastDue, after(PAST_DUE_GRACE_DAYS - 0.01, since)).plan, 'plus');
         assert.equal(entitlementsFor(pastDue, after(PAST_DUE_GRACE_DAYS, since)).plan, 'free');
         assert.equal(entitlementsFor(pastDue, after(1, since)).subscription?.paymentProblem, true);
+        // ...but AI reads stop at once.
+        assert.equal(has(entitlementsFor(pastDue, after(0.01, since)), 'aiReads'), false);
         // Without a recorded start, there's no grace to give.
         assert.equal(subscriptionGrantsPlus({ subscriptionStatus: 'past_due' }, after(1)), false);
     });
@@ -84,28 +88,64 @@ describe('entitlementsFor: the plan', () => {
     });
 });
 
-describe('photo allowance', () => {
-    it('free: 3 a month, counted per UTC calendar month', () => {
-        const a = photoAllowance(entitlementsFor(record(), after(30)), after(30));
-        assert.equal(a.limit, 3);
+describe('paidForAi: who may use AI (Bedrock)', () => {
+    const sub = (extra: Partial<EntitlementRecord>) => record({ subscriptionId: 'sub_1', subscriptionStatus: 'active', ...extra });
+
+    it('only an active subscription; every other Stripe status loses AI at once', () => {
+        assert.equal(paidForAi(sub({}), after(1)), true);
+        for (const status of ['trialing', 'past_due', 'unpaid', 'canceled', 'incomplete', 'incomplete_expired', 'paused', 'something_new']) {
+            assert.equal(paidForAi(sub({ subscriptionStatus: status, pastDueSince: after(1).toISOString() }), after(1)), false, status);
+        }
+        assert.equal(paidForAi(record({ subscriptionStatus: 'active' }), after(1)), false, 'a status without a subscription id is nothing');
+        assert.equal(paidForAi(record(), after(1)), false, 'the app trial has no AI');
+    });
+
+    it('a past cancel date ends AI even if the cancel webhook never came', () => {
+        const cancelAt = after(5).toISOString();
+        assert.equal(paidForAi(sub({ cancelAt }), after(4.9)), true);
+        assert.equal(paidForAi(sub({ cancelAt }), after(5)), false);
+    });
+
+    it(`a period that ended more than ${STALE_PERIOD_DAYS} days ago means a missed renewal: AI stops (fail closed)`, () => {
+        const currentPeriodEnd = after(30).toISOString();
+        assert.equal(paidForAi(sub({ currentPeriodEnd }), after(29)), true);
+        assert.equal(paidForAi(sub({ currentPeriodEnd }), after(30 + STALE_PERIOD_DAYS - 0.01)), true, 'renewal webhooks can lag a little');
+        assert.equal(paidForAi(sub({ currentPeriodEnd }), after(30 + STALE_PERIOD_DAYS + 0.01)), false);
+        assert.equal(paidForAi(sub({ currentPeriodEnd: 'not a date' }), after(1)), false);
+    });
+
+    it('a subscription from the other Stripe mode is not paid for here', () => {
+        assert.equal(paidForAi(sub({ stripeLivemode: false }), after(1), 'live'), false);
+        assert.equal(paidForAi(sub({ stripeLivemode: true }), after(1), 'test'), false);
+        assert.equal(paidForAi(sub({ stripeLivemode: true }), after(1), 'live'), true);
+        assert.equal(paidForAi(sub({ stripeLivemode: false }), after(1), 'test'), true);
+        assert.equal(paidForAi(sub({ stripeLivemode: false }), after(1), null), true, 'billing off: no mode to compare');
+        const ent = entitlementsFor(sub({ stripeLivemode: false, stripeCustomerId: 'cus_1' }), after(30), 'live');
+        assert.equal(ent.plan, 'free', 'and it is not Plus either');
+        assert.equal(ent.subscription, null);
+        assert.equal(ent.hasBillingAccount, false);
+    });
+});
+
+describe('AI read allowance', () => {
+    it('free and trial: none', () => {
+        assert.equal(aiReadAllowance(entitlementsFor(record(), after(30)), after(30)).limit, 0);
+        assert.equal(aiReadAllowance(entitlementsFor(record(), after(1)), after(1)).limit, 0);
+    });
+
+    it('paid Plus: 50 a month, counted per UTC calendar month', () => {
+        const ent = entitlementsFor(record({ subscriptionId: 'sub_1', subscriptionStatus: 'active' }), after(30));
+        const a = aiReadAllowance(ent, after(30));
+        assert.equal(a.limit, 50);
         assert.equal(a.period, 'month');
-        assert.equal(a.counter, 'free#2026-12');
+        assert.equal(a.counter, 'plus#2026-12');
         assert.equal(a.resetsAt, '2027-01-01T00:00:00.000Z');
     });
 
-    it('trial: 10 in total, for the whole trial', () => {
-        const a = photoAllowance(entitlementsFor(record(), after(1)), after(1));
-        assert.equal(a.limit, 10);
-        assert.equal(a.period, 'trial');
-        assert.equal(a.counter, 'trial');
-        assert.equal(a.resetsAt, null);
-    });
-
-    it('Plus: 50 a month, with its own counter, so upgrading mid-month starts fresh', () => {
-        const ent = entitlementsFor(record({ subscriptionId: 'sub_1', subscriptionStatus: 'active' }), after(30));
-        const a = photoAllowance(ent, after(30));
-        assert.equal(a.limit, 50);
-        assert.equal(a.counter, 'plus#2026-12');
+    it('Plus that is past_due: none, though the plan is still Plus', () => {
+        const ent = entitlementsFor(record({ subscriptionId: 'sub_1', subscriptionStatus: 'past_due', pastDueSince: after(29).toISOString() }), after(30));
+        assert.equal(ent.plan, 'plus');
+        assert.equal(aiReadAllowance(ent, after(30)).limit, 0);
     });
 
     it('months roll over at midnight UTC, whatever the server timezone', () => {

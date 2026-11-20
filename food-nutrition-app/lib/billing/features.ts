@@ -1,4 +1,4 @@
-import { FREE_HISTORY_LIMIT, PHOTO_LIMITS, type Feature } from './entitlements';
+import { AI_READ_LIMITS, FREE_HISTORY_LIMIT, type Feature } from './entitlements';
 
 /** Plain words for each Plus feature, used by gates, /plus and server errors. Safe to import anywhere. */
 export const FEATURE_COPY: Record<Feature, { name: string; what: string }> = {
@@ -10,9 +10,10 @@ export const FEATURE_COPY: Record<Feature, { name: string; what: string }> = {
         name: 'The whole-plan contaminant check',
         what: 'See the metals and pesticide residues across a whole plan, not one food at a time.',
     },
-    photoQuota: {
-        name: 'More photo reads',
-        what: `Read ${PHOTO_LIMITS.plus.limit} recipe photos a month with AI, instead of ${PHOTO_LIMITS.free.limit}.`,
+    aiReads: {
+        name: 'AI recipe reading',
+        what: `Read up to ${AI_READ_LIMITS.plus.limit} recipes a month with AI: photos of recipe cards or cookbook pages, and pasted recipes our built-in reader isn't sure of. `
+            + 'Needs a paid subscription; it isn\'t part of the free trial.',
     },
     unlimitedHistory: {
         name: 'All your saved plans and recipes',
@@ -21,7 +22,7 @@ export const FEATURE_COPY: Record<Feature, { name: string; what: string }> = {
 };
 
 /** The order /plus lists them in. */
-export const FEATURE_ORDER: Feature[] = ['weekPlanner', 'planContaminants', 'photoQuota', 'unlimitedHistory'];
+export const FEATURE_ORDER: Feature[] = ['weekPlanner', 'planContaminants', 'aiReads', 'unlimitedHistory'];
 
 export const ALWAYS_FREE = [
     'Every food page and contaminant meter',
@@ -29,3 +30,6 @@ export const ALWAYS_FREE = [
     'Recipes you paste in, read by our built-in reader',
     'Exporting all your data, any time',
 ];
+
+/** One line for places that sum up Plus. */
+export const PLUS_SUMMARY = `the week planner, the whole-plan contaminant check, ${AI_READ_LIMITS.plus.limit} AI recipe reads a month, and all your saved plans and recipes`;

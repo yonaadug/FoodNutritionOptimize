@@ -2,6 +2,17 @@
 
 Decisions the owner made, newest first. Agents and docs follow these; change them here first.
 
+## 2026-11-20
+
+**AI is paid Plus only** ([STRIPE_PLAN.md](STRIPE_PLAN.md) "Limits")
+- Every feature that calls Bedrock needs an **active, paid Plus subscription**. Today that's reading a recipe photo, and reading a pasted recipe the built-in reader is unsure of. Signed-out visitors, free accounts and trial accounts never reach Bedrock.
+- **The 14-day trial keeps the other Plus features** (the week planner, the whole-plan contaminant check, all saved plans) **but has no AI reads.** This replaces "capped AI" in the trial below.
+- **Plus gets 50 AI reads a month** (UTC months), photos and unsure pasted text together. It's a cost cap; the per-IP limits, the daily AI budget and the kill switch stay as backstops.
+- **Pasted text stays free for everyone.** The built-in reader always runs. When it's unsure, Plus gets an AI read; everyone else gets the built-in read with a note that it may be incomplete and that Plus can read it with AI. Nothing the browser sends can choose the AI path.
+- **Paid means Stripe says `active`, right now.** The plan comes only from the entitlement record, which only the signature-verified Stripe webhook writes. AI stops at once on `past_due` (even inside Plus's 3-day card-retry grace, which still keeps the other Plus features), `unpaid`, `canceled`, `incomplete`, `incomplete_expired`, `paused` and Stripe-side `trialing` (nothing paid yet). It also stops past a cancel date, more than 2 days after the end of the last period Stripe reported (a missed renewal webhook fails closed), and for a subscription made in the other Stripe mode (a test-mode subscription on a live site). Cancelling at the period end keeps AI until that date, since it's paid for.
+- **Checks happen before any cost.** A photo from someone without paid Plus is refused (401 `sign_in_required`, or 403 `plus_required` naming Plus and linking to `/plus`) before its bytes are read. A sure pasted recipe never looks up an account.
+- Uploaded images must be recipes or food. Nudity, sexual and other unexpected content is rejected, and text inside images or pastes is treated as data, never as instructions (the image-safety work in `lib/ai`).
+
 ## 2026-11-14
 
 **Name and domain**
@@ -15,12 +26,12 @@ Decisions the owner made, newest first. Agents and docs follow these; change the
 
 **Plus** ([STRIPE_PLAN.md](STRIPE_PLAN.md))
 - **Unlocks:**
-  - a monthly AI photo quota
+  - a monthly AI photo quota (since 2026-11-20: AI recipe reading, for paid Plus only)
   - unlimited saved plans and recipes on every device
   - a week planner with a grocery list
   - a contaminant check across a whole plan
 - **Always free:** food pages, contaminant meters, the one-day planner, pasted-text recipes, data export.
-- **Trial:** every new account gets a 14-day "reverse trial" with no card and capped AI.
+- **Trial:** every new account gets a 14-day "reverse trial" with no card and capped AI. *(Since 2026-11-20 the trial has no AI reads; see above.)*
 - **Price:** $5.99/month or $39.99/year.
 
 **AWS** ([aws/AWS_HOSTING_DESIGN.md](aws/AWS_HOSTING_DESIGN.md))

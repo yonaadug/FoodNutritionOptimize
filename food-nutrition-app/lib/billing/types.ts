@@ -1,5 +1,5 @@
 import type { Entitlements, Feature, Plan } from './entitlements';
-import type { PhotoUsage } from './quota';
+import type { AiReadUsage } from './quota';
 
 /** What the browser is told about a plan (as `user.plan` in GET /api/me). No Stripe ids. Safe to import anywhere. */
 export interface PlanSummary {
@@ -9,9 +9,21 @@ export interface PlanSummary {
     subscription: Entitlements['subscription'];
     /** A Stripe customer exists, so "Manage subscription" can open the Customer Portal. */
     hasBillingAccount: boolean;
-    photo: PhotoUsage;
+    /** AI reads this month (photos and unsure pasted recipes). A limit of 0 means none: only paid Plus has them. */
+    aiReads: AiReadUsage;
     /** Plans and recipes shown; null is all of them. */
     historyLimit: number | null;
     /** Stripe is configured here, so upgrade buttons work. */
     billingAvailable: boolean;
+}
+
+/**
+ * Sent with a pasted recipe (as `aiNote` on the parse response) when the built-in reader
+ * was unsure and AI didn't read it: not paid Plus, no AI reads left, or AI at capacity.
+ */
+export interface AiReadNote {
+    code: 'sign_in_required' | 'plus_required' | 'ai_quota' | 'ai_busy' | 'accounts_unavailable';
+    message: string;
+    /** Where the upgrade link goes: /plus, or /account to fix a payment. */
+    upgradeUrl?: string;
 }

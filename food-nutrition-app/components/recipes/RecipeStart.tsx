@@ -1,7 +1,8 @@
 'use client';
 
 import { useId } from 'react';
-import PhotoQuota from '@/components/billing/PhotoQuota';
+import IntentLink from '@/components/ui/IntentLink';
+import PhotoPlusGate from '@/components/billing/PhotoPlusGate';
 import Icon from '@/components/ui/Icon';
 import type { AnalyzedRecipe } from '@/lib/recipes/types';
 import { fmt } from '@/lib/food-page';
@@ -27,6 +28,8 @@ const ingredientCount = (n: number) => `${n} ${n === 1 ? 'ingredient' : 'ingredi
 
 interface Props {
     error: string | null;
+    /** The API's error code, so a Plus-only refusal can link to /plus. */
+    errorCode?: string | null;
     /** What's in the paste box. Kept by the page, so a failed or cancelled read doesn't lose it. */
     text: string;
     onTextChange: (text: string) => void;
@@ -39,7 +42,7 @@ interface Props {
 }
 
 /** Three ways in: paste text, add a photo, or start blank. */
-export default function RecipeStart({ error, text, onTextChange: setText, recents, onText, onPhoto, onBlank, onOpenRecent, onRemoveRecent }: Props) {
+export default function RecipeStart({ error, errorCode = null, text, onTextChange: setText, recents, onText, onPhoto, onBlank, onOpenRecent, onRemoveRecent }: Props) {
     const textId = useId();
     const canSubmit = text.trim().length > 0;
 
@@ -61,7 +64,11 @@ export default function RecipeStart({ error, text, onTextChange: setText, recent
 
             {error && (
                 <div className={styles.errorBox} role="alert">
-                    <Icon name="alert" size={18} /><div>{error}</div>
+                    <Icon name="alert" size={18} />
+                    <div>
+                        {error}
+                        {errorCode === 'plus_required' && <> <IntentLink href="/plus">See what Plus adds</IntentLink></>}
+                    </div>
                 </div>
             )}
 
@@ -90,9 +97,12 @@ export default function RecipeStart({ error, text, onTextChange: setText, recent
 
                 <div className={styles.startSide}>
                     <section className={`panel ${styles.photoCard}`} aria-labelledby="photo-title">
-                        <h2 className="panel-title" id="photo-title">Use a photo</h2>
+                        <div className={styles.labelRow}>
+                            <h2 className="panel-title" id="photo-title">Use a photo</h2>
+                            <span className={styles.plusBadge}>Plus</span>
+                        </div>
                         <p className="small muted">Works best on a recipe card or cookbook page. A photo of a finished plate gives only a rough estimate.</p>
-                        <PhotoQuota>
+                        <PhotoPlusGate>
                             <div className={styles.photoButtons}>
                                 <label className={`btn btn-primary-soft ${styles.fileButton}`}>
                                     Take a photo
@@ -103,7 +113,7 @@ export default function RecipeStart({ error, text, onTextChange: setText, recent
                                     <input className="sr-only" type="file" accept="image/*" onChange={onFile} />
                                 </label>
                             </div>
-                        </PhotoQuota>
+                        </PhotoPlusGate>
                         <p className="tiny muted">Your photo goes to our AI provider to be read. We don&apos;t store it.</p>
                     </section>
 

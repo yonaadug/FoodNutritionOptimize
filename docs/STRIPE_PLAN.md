@@ -5,7 +5,7 @@
 ## 1. What we're building
 
 - **Free** (today's app): planning with no account and no card.
-- **NutritionDictionary Plus**: a subscription at **$5.99/month or $39.99/year** that unlocks the week planner with a grocery list, a whole-plan contaminant check, 50 AI photo reads a month, and all saved plans and recipes on every device ([DECISIONS.md](DECISIONS.md)). Every new account gets 14 days of Plus with no card.
+- **NutritionDictionary Plus**: a subscription at **$5.99/month or $39.99/year** that unlocks the week planner with a grocery list, a whole-plan contaminant check, 50 AI recipe reads a month (photos, and pasted recipes the built-in reader is unsure of), and all saved plans and recipes on every device ([DECISIONS.md](DECISIONS.md)). Every new account gets 14 days of Plus with no card, **without AI reads**: anything that calls Bedrock needs a paid subscription (2026-11-20).
 - People subscribe on a **Stripe-hosted Checkout page**. They manage their subscription in the **Stripe Customer Portal**: switch monthly ↔ annual, cancel, update their card, download invoices and receipts.
 - **Webhooks** keep our database in sync, and the app turns Plus features on or off from that data.
 - Stripe sends receipts and invoices automatically. We sell no physical goods and give no medical advice.
@@ -82,14 +82,14 @@ Server code is in `food-nutrition-app/`. The `stripe` Node SDK is pinned at **23
 
 | Where | What |
 |---|---|
-| `lib/billing/entitlements.ts` | **The one source of truth.** `entitlementsFor(record, now)` gives `free`, `trial` or `plus` and its features; `has(entitlements, feature)` checks `photoQuota`, `unlimitedHistory`, `weekPlanner` or `planContaminants`. Plus means the subscription is `active` or `trialing`, or `past_due` for at most 3 days while Smart Retries run. The trial is 14 days from the first time the app sees the account: a new account's creation, or an older account's first visit after this shipped |
+| `lib/billing/entitlements.ts` | **The one source of truth.** `entitlementsFor(record, now)` gives `free`, `trial` or `plus` and its features; `has(entitlements, feature)` checks `aiReads`, `unlimitedHistory`, `weekPlanner` or `planContaminants`. Plus means the subscription is `active` or `trialing`, or `past_due` for at most 3 days while Smart Retries run. `aiReads` is stricter (`paidForAi`): only `active`, not past a cancel date, not more than 2 days past the last period end Stripe reported, and from the Stripe mode this server bills in. A subscription from the other mode counts for nothing at all. The trial is 14 days from the first time the app sees the account: a new account's creation, or an older account's first visit after this shipped |
 | `lib/user-store/entitlements.ts` | Storage in the existing single table, on SQLite and DynamoDB: `USER#<id>/ENT`, photo counters, a `STRIPECUS#` pointer for webhooks, and processed `STRIPEEVT#` ids. Tests run on both backends |
 | `lib/billing/stripe-config.ts` | Reads `STRIPE_MODE` and the matching keys, and enforces the **live-key guard** (below) |
 | `lib/billing/checkout.ts` | `POST /api/stripe/checkout { interval: 'month' \| 'year' }` → `{ url }`. Creates the Customer once (Customers v1, with an idempotency key per user and mode), then a subscription Checkout Session. The session sets `customer` and `client_reference_id`, puts `metadata.userId` on the session and the subscription, allows promotion codes, and sends people to `/plus/welcome` on success or back to `/plus` on cancel. A second subscription is refused (409). `POST /api/stripe/portal` → `{ url }` of a Customer Portal session that returns to `/account` |
 | `lib/billing/webhook.ts` | `POST /api/stripe/webhook`. Verifies `Stripe-Signature` on the raw body with the SDK, skips event ids it has already processed, and re-reads the subscription from Stripe on every event, so out-of-order delivery can't leave stale state. Handles `checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid` and `invoice.payment_failed` (which flags "update your card"). A failure returns 500 and isn't marked processed, so Stripe's retry applies it. If the account behind a paid Checkout was deleted meanwhile, the subscription is cancelled |
 | `lib/billing/cancel.ts` | **Account deletion cancels an active subscription first** (`DELETE /api/account`). If Stripe can't be reached, or billing is off, nothing is deleted and the person sees "We couldn't cancel your Plus subscription, so your account hasn't been deleted…". No refund is issued automatically. Stripe keeps the Customer and its invoices for tax records |
-| `lib/billing/quota.ts`, `photo-gate.ts`, `history-limits.ts`, `gate.ts`, `server.ts` | The limits below, plus `requireFeature` / `plusRoute` for Plus-only API routes |
-| `GET /api/me` | `user.plan`: the plan, trial days left, subscription status, renewal date, cancel state, photo reads used, the history limit, and whether billing is set up. No Stripe ids reach the browser |
+| `lib/billing/quota.ts`, `ai-gate.ts`, `recipe-reads.ts`, `history-limits.ts`, `gate.ts`, `server.ts` | The limits below, plus `requireFeature` / `plusRoute` for Plus-only API routes. `ai-gate.ts` is the check in front of every AI call; `recipe-reads.ts` is `POST /api/recipes/parse` (the route file only wires it up), and is the only code that calls the AI provider |
+| `GET /api/me` | `user.plan`: the plan, trial days left, subscription status, renewal date, cancel state, AI reads used (`aiReads`: 0 of 0 without paid Plus), the history limit, and whether billing is set up. No Stripe ids reach the browser |
 | `app/plus`, `app/plus/welcome`, `components/billing/*` | The `/plus` page, linked from the account menu and every gate. The post-Checkout page that waits for the webhook. The plan panel on `/account` with **Manage subscription**, `PlusGate`, and the photo and history notes |
 
 **Live-key guard.** A live key (`sk_live_`, `rk_live_`) is refused unless `NODE_ENV=production` **and** `STRIPE_ALLOW_LIVE=1`. `npm run dev`, `npm test` and `npm run preview` (a production build, but without the flag) never build a Stripe client with a live key. Checkout, the portal and webhooks answer "billing isn't set up", and the server log says why. A key that doesn't match `STRIPE_MODE` is refused the same way. With no Stripe settings at all, the site works and the upgrade buttons say billing isn't set up.
@@ -112,22 +112,19 @@ A server component can call `pageHasFeature('weekPlanner')`, and client code can
 
 | | Free | Trial (14 days) | Plus |
 |---|---|---|---|
-| AI photo reads | **3 a month** | **10 in total** | **50 a month** |
+| AI recipe reads (photos, and unsure pasted text) | – | – | **50 a month** (paid, `active` only) |
 | Saved plans and recipes shown | newest **5** of each | all | all |
 | Week planner, plan contaminant check | – | ✓ | ✓ |
-| Pasted-text recipes, food pages, meters, one-day planner, export | ✓ | ✓ | ✓ |
+| Pasted-text recipes (built-in reader), food pages, meters, one-day planner, export | ✓ | ✓ | ✓ |
 
-- **Photo reads are the only per-account AI quota.** §3.7 of the AWS design puts a photo at about $0.0013 on Haiku and $0.027 when it escalates to Sonnet (plated food goes straight to Sonnet). In the worst case, all on Sonnet:
-  - free costs at most $0.08 per active account a month
-  - a trial costs at most $0.27, once
-  - Plus costs at most $1.35 a month, against at least $3.17 net revenue per payer (about $0.37 at the blended $0.0074)
-
-  That's looser than §3.7's "5 lifetime imports" for free accounts. That figure predates the free built-in text reader: text rarely needs AI now, so the AI budget can go to photos. The $5/day global cap ([DECISIONS.md](DECISIONS.md)) and the per-IP limits stay as backstops.
-- **Pasted text costs nothing and is never counted.** The built-in reader handles most of it at $0. When it's unsure and AI reads the text (Haiku, about $0.0017), that read isn't counted either, because pasted recipes are always free. Those reads are bounded by the per-IP limits (10 a minute, 50 a day) and the daily AI budget instead.
-- **How reads are counted.** A read reserves one unit with an atomic increment before the model is called, so parallel uploads can't overshoot, and gives it back if the read fails.
+- **AI is for paid Plus only (2026-11-20).** Every AI read costs money, so free, trial and signed-out never reach Bedrock. On Gemma 3 27B a read is a fraction of a cent ([BEDROCK_SETUP.md](BEDROCK_SETUP.md)); even at the old worst case (Sonnet, about $0.027 a photo) 50 reads cost $1.35, against at least $3.17 net revenue per payer.
+  - **Photos:** signed out is a 401 `sign_in_required`; free or trial a 403 `plus_required` whose message names Plus and whose `details.upgradeUrl` is `/plus`. The check runs before the photo's bytes are read, so a refused upload costs nothing.
+  - **Pasted text:** the built-in reader runs for everyone, at $0. When it's sure, no account is even looked up. When it's unsure, paid Plus gets an AI read (counted); everyone else gets the built-in read back with `aiNote` ("may be missing or misread", and a link to `/plus`). No request field, query or header can pick the AI path.
+  - **Plus with a payment problem** (`past_due` in its 3-day grace, a stale period, Stripe `trialing`) keeps the other Plus features, but AI is off and the page points at Manage subscription.
+  - The $5/day global cap ([DECISIONS.md](DECISIONS.md)), the per-IP limits (10 a minute, 50 a day) and the budget kill switch stay as backstops. At the daily cap a photo is a 503 `ai_busy`, and unsure text falls back to the built-in read with a note.
+- **How reads are counted.** A read reserves one unit with an atomic increment before the model is called, so parallel requests can't overshoot. It gives the read back if the upload was bad or the model was busy, slow or down. A read the model turned down (not food, refused, a rejected photo, a reply that isn't a recipe) still counts, because that call was paid for and could otherwise be repeated for free. A plan refusal (401/403) is never counted.
   - Months are **UTC calendar months** for everyone, resetting at 00:00 UTC on the 1st. A counter then means the same thing on every server, and the reset date is one fact the UI can show.
-  - Each plan has its own counter, so an upgrade, or the end of the trial, starts fresh.
-  - Photo reads need a free account. Signed-out visitors are asked to sign in.
+  - The counter is `USAGE#photo#plus#yyyy-mm` (the name predates text reads). The old `free#…` and `trial` counters are no longer used and expire with their TTL.
 - **History.** Free accounts list and reopen only their newest 5 plans and 5 recipes. Older rows are **kept, not deleted**: they come back with Plus and are always in the export. Viewed foods are never limited. The existing 500-per-kind abuse cap still applies to everyone.
 
 ## 6. Fees (what a subscriber nets you)
@@ -147,6 +144,7 @@ International cards add 1.5% and currency conversion adds 1%. Disputes cost $15 
 **Without Stripe at all.** `npm test` covers:
 - the entitlement rules and trial dates
 - quota counting, including month rollover in UTC
+- who reaches AI: every role (signed out, free, trial, Plus active, canceled, past_due, unpaid, Stripe trialing, stale) against a photo, an unsure paste and a sure paste, with a spy provider that proves AI is never called without paid Plus (`lib/billing/recipe-reads.test.ts`), and a source check that nothing else calls the provider (`gate-wiring.test.ts`)
 - history limits and account deletion
 - the live-key guard
 - Checkout and portal requests, against an in-memory fake client

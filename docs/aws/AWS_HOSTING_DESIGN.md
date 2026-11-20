@@ -11,7 +11,8 @@ All prices are USD, us-east-1, and were taken from official pricing pages on **2
 > - **Recipe AI runs synchronously on Bedrock** in the web function: the built-in reader first, then Google Gemma 3 27B, with Amazon Nova Lite v1 as the fallback when Gemma errors, times out or fails validation (since 2026-11-15; no Claude) ([RECIPES.md](../RECIPES.md), [BEDROCK_SETUP.md](../BEDROCK_SETUP.md)). The app's daily AI cap is $5. The SQS worker stays as a placeholder for URL imports.
 > - **Budgets:** $10/month in prod and $5 in dev, emailing at 80% and 100%. At 150% the kill switch turns AI off and the site stays up.
 > - **Domain:** nutritiondictionary.com, registered at Porkbun with DNS in Route 53. Dev is dev.nutritiondictionary.com, in the dev account.
-> - **Edge:** the flat-rate Free plan allows only managed cache and origin-request policies, so the custom food-API cache policy in §3.2 was dropped. Food APIs get edge caching once they send `s-maxage` (TODO.md). `AllViewerExceptHostHeader` forwards `CloudFront-Viewer-Address`, which the sign-in rate limits need.
+> - **Edge:** the flat-rate Free plan allows only managed cache and origin-request policies, so the custom food-API cache policy in §3.2 was dropped. Food APIs get edge caching once they send `s-maxage` (TODO.md). `AllViewerExceptHostHeader` forwards `CloudFront-Viewer-Address`, which the sign-in rate limits need. Caching food pages was evaluated on 2026-11-20 and not done ([§3.2.1](#321-caching-food-pages-on-the-free-plan-evaluated-2026-11-20)). The Free plan's firewall can't take per-path rate limits ([DEPLOY.md, Privacy and abuse controls](../DEPLOY.md#privacy-and-abuse-controls-in-the-stack)).
+> - **AI is paid-only (2026-11-20).** Only paid Plus accounts reach Bedrock, and every photo goes through Rekognition moderation ($0.001 per image) first. The SQS worker is a disconnected placeholder with no AI permission.
 > - **Secrets** (`AUTH_SECRET`, Google, Stripe) are SSM SecureStrings, read once per cold start by the image's start script.
 > - **The cost tables below were not recalculated.** Read every Cognito line as $0 and add SES at $0.10 per 1,000 sign-in emails. The domain is $11.81/yr at Porkbun, not $16 at Route 53. Launch costs are in [DEPLOY.md, "What it costs"](../DEPLOY.md#what-it-costs).
 
@@ -32,7 +33,7 @@ All prices are USD, us-east-1, and were taken from official pricing pages on **2
 | AI (recipe text and photos) | **Synchronous Bedrock calls from the web function**: the free built-in reader first, then Gemma 3 27B, with Nova Lite v1 as the fallback (since 2026-11-15). $5/day app cap, then the budget's kill switch. *(The original async SQS → worker → Claude Platform design is kept only as a placeholder for URL imports)* | IAM role auth (no API key to store), billed on the AWS invoice, and only the two models are granted (Gemma by its in-region model ARN, Nova Lite through its `us.` profile) |
 | Email | **SES** ($0.10 per 1,000) for sign-in links, from no-reply@nutritiondictionary.com, with DKIM, MAIL FROM and DMARC set up by CDK | Cheapest option |
 | IaC / CI | **AWS CDK (TypeScript)** + **GitHub Actions with OIDC**, using two AWS accounts (dev, prod) | AWS-native, state is free in CloudFormation, and there are no long-lived keys |
-| Guardrails | AWS Budgets ($10 prod, $5 dev: email at 80% and 100%, kill switch at 150%) + Cost Anomaly Detection (free) + 8 CloudWatch alarms (≤10 are free) + reserved concurrency | Lets you find out about and stop runaway spend, without taking the site down |
+| Guardrails | AWS Budgets ($10 prod, $5 dev: email at 80% and 100%, kill switch at 150%) + Cost Anomaly Detection (free) + 9 CloudWatch alarms in prod (exactly the 10 free alarm metrics) + reserved concurrency | Lets you find out about and stop runaway spend, without taking the site down |
 
 ### Estimated monthly cost (details and math in [§2.3](#23-cost-model-recommended-architecture))
 
@@ -193,6 +194,35 @@ flowchart LR
   - A DynamoDB token-bucket per user and IP for authenticated and AI routes.
   - An optional CloudFront Function ($0.10/M, 2M free) that rejects obviously bad requests (no `User-Agent`, query > 512 chars).
   - Optionally, Cloudflare Turnstile (free) on sign-up and AI endpoints.
+
+### 3.2.1 Caching food pages on the Free plan (evaluated 2026-11-20)
+
+**Verdict: not done.** `/food/<id>` pages are the same for everyone, so caching them is safe in principle. On the Free plan it can't be done safely and well from the infrastructure alone. TODO.md item: "Food pages have no CDN cache headers, so every view hits Lambda".
+
+**The constraints.**
+- The Free plan accepts only AWS-managed cache policies (custom ones are Business tier).
+- Origin access control on the Lambda URL fails when the site's `Host` reaches the origin. Amplify, Amplify-Default and the two UseOriginCacheControlHeaders policies all put `Host` in the cache key, and the first dev deploy got 403s on every page.
+- That leaves **CachingOptimized**, the policy `/_next/static/*` already uses. Its cache key has no query strings, cookies or headers. With no origin request policy, CloudFront also forwards none of them, so the function never sees who's asking.
+- Its minimum TTL is 1 second, so it caches even `no-store` responses for a second. Its default is 24 hours when the origin sends no `Cache-Control`.
+- The plan allows 5 cache behaviors. We use 3.
+
+**What makes CachingOptimized safe for `/food/<id>`.**
+- No cookie reaches the origin, so no page can be built for a signed-in user. AWS documents that CloudFront drops `Set-Cookie` from responses when cookies aren't forwarded, so no session cookie can be cached either.
+- Nothing per-user is in the HTML today. The root layout reads no cookies or headers; the header's account spot is filled in the browser.
+
+**What breaks or needs the app.**
+1. **Client-side navigation.** A Next.js link click fetches the page's RSC payload, with an `RSC: 1` header and a `?_rsc=` query. CachingOptimized forwards neither and keys on neither. So the origin returns HTML, and the Next router falls back to a full page load for every link into a food page. That costs the cross-fade route transitions (`components/shell/RouteTransition.tsx`), and link prefetches fetch whole HTML pages. Forwarding those headers with an origin request policy, while leaving them out of the key, would be worse: HTML and RSC payloads would overwrite each other in the cache.
+2. **Query strings.** `/food/category/<slug>?page=` and `/nutrients/<key>?all=1` render different content per query, so they'd need their own uncached behavior (behavior 5 of 5). Only `/food/<id>` qualifies.
+3. **Cache headers.** Today the page is dynamic and sends `private, no-store`, which CloudFront would cache for 1 second: almost no benefit. The app would need to send `Cache-Control: public, s-maxage=86400, stale-while-revalidate=604800` on `/food/<id>`. In the App Router that means ISR (`revalidate`), and ISR writes to `.next/cache`, which is read-only on Lambda. It would need a cache handler that writes to `/tmp` or memory.
+4. **Redirects.** Old ids `permanentRedirect` to the canonical path. With no origin request policy, the function sees the Lambda URL's own `Host`. Any absolute `Location` built from `Host` would send visitors to the function URL, where they'd get 403s. It needs a check on a dev deploy.
+
+**Why it isn't urgent.** At about 200 visitors a month, every food page view fits in Lambda's free tier (1M requests, 400k GB-seconds), and the Free plan's 1M requests are the tighter limit anyway, since cached hits still count against it. Caching would buy latency (no cold start), not money, until about 6,000 monthly users. That's also where the Pro plan becomes due.
+
+**Options, cheapest first.**
+- **A. Leave it (current).** Speed food pages up inside the function: an in-process LRU of rendered data, and keep the image small for cold starts.
+- **B. CachingOptimized on `/food/<id>` only, after the app does item 3.** Add behaviors in this order: `/food/category/*` (default policies), then `/food/*` with `CACHING_OPTIMIZED`, no origin request policy, and GET/HEAD only. This fills all 5 Free-plan behaviors. Before shipping it, check items 1 and 4 on dev, and accept full page loads on food-page links, or render those links as plain `<a>`.
+- **C. Pro plan ($15/month).** Still managed policies only, so it doesn't solve the `Host` problem by itself. Business ($200) allows a custom cache policy keyed on `RSC`, `Next-Router-Prefetch`, `Next-Router-State-Tree` and `_rsc`, without `Host` or cookies. That's the clean fix, and far beyond this site's budget.
+- **D. Static generation at build time** (`generateStaticParams` for every food, with output served from S3 through a second, OAC-protected S3 origin). This gives real edge caching without Host problems, but it's a large build-time and deploy change.
 
 ### 3.3 Read-only nutrition DB
 

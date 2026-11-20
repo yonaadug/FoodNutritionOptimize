@@ -324,6 +324,17 @@ describe('sign-in endpoint hardening', () => {
         assert.equal(h.sent.length, 0, 'no link was sent for any of them');
     });
 
+    it('checks every copy of a repeated callback in the query, not just the last', async () => {
+        for (const field of ['callbackURL', 'errorCallbackURL', 'newUserCallbackURL']) {
+            const query = new URLSearchParams([['token', 'x'], [field, 'https://evil.example/'], [field, '/account']]);
+            const verify = await auth(`/api/auth/magic-link/verify?${query}`);
+            assert.equal(verify.status, 403, `verify ${field} repeated`);
+            const res = await auth(`/api/auth/sign-in/magic-link?${query}`, { method: 'POST', body: { email: 'x@example.com', callbackURL: '/account' } });
+            assert.equal(res.status, 403, `sign-in ${field} repeated in the query`);
+        }
+        assert.equal(h.sent.length, 0);
+    });
+
     it('limits the size of sign-in bodies', async () => {
         const res = await auth('/api/auth/sign-in/magic-link', { method: 'POST', body: { email: 'x@example.com', callbackURL: '/account', pad: 'y'.repeat(9000) } });
         assert.equal(res.status, 413);

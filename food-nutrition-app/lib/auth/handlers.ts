@@ -282,6 +282,13 @@ function assertSiteCallbacks(values: Record<string, unknown>) {
     }
 }
 
+/** Every copy of each callback in the query: a repeated parameter must not hide one behind another. */
+function assertSiteQueryCallbacks(params: URLSearchParams) {
+    for (const field of CALLBACK_FIELDS) {
+        for (const value of params.getAll(field)) assertSiteCallbacks({ [field]: value });
+    }
+}
+
 /** Read a body up to the limit, whatever its type (Better Auth parses it). */
 async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint8Array> {
     const declared = Number(request.headers.get('content-length'));
@@ -327,7 +334,7 @@ export async function authEndpoint(request: Request, deps: AccountDeps): Promise
 async function prepareAuthRequest(request: Request, path: string, deps: AccountDeps): Promise<Request> {
     const url = new URL(request.url);
     if (request.method === 'POST' && SAME_ORIGIN_POSTS.has(path)) assertSameOrigin(request, deps.config);
-    assertSiteCallbacks(Object.fromEntries(url.searchParams));
+    assertSiteQueryCallbacks(url.searchParams);
     // Replace, never trust: a client-supplied value must not choose its own rate-limit bucket.
     const headers = new Headers(request.headers);
     headers.delete(CLIENT_IP_HEADER);

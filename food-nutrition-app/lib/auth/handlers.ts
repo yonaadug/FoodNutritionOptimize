@@ -354,7 +354,9 @@ async function prepareAuthRequest(request: Request, path: string, deps: AccountD
         if (/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) {
             let parsed: unknown = null;
             try {
-                parsed = JSON.parse(Buffer.from(body).toString('utf8'));
+                // Decoded the way request.json() does (a leading byte-order mark is dropped), so
+                // we check exactly what Better Auth will read.
+                parsed = JSON.parse(new TextDecoder().decode(body));
             } catch {
                 /* Better Auth answers malformed JSON itself */
             }

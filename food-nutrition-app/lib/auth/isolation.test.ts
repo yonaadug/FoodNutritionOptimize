@@ -336,6 +336,23 @@ describe('sign-in endpoint hardening', () => {
         assert.ok(!(await me.text()).includes(token), '/api/me must not echo the token');
     });
 
+    it('checks callbacks in a JSON body that starts with a byte-order mark', async () => {
+        const sentBefore = h.sent.length;
+        const errors: unknown[] = [];
+        const original = console.error;
+        console.error = (...args: unknown[]) => { errors.push(args); };
+        try {
+            const body = '\ufeff' + JSON.stringify({ email: 'x@example.com', callbackURL: 'https://evil.example/' });
+            const res = await auth('/api/auth/sign-in/magic-link', { method: 'POST', body });
+            assert.equal(res.status, 403);
+            assert.equal((await res.json()).code, 'forbidden', 'refused by our check, not Better Auth');
+        } finally {
+            console.error = original;
+        }
+        assert.equal(h.sent.length, sentBefore);
+        assert.deepEqual(errors, []);
+    });
+
     it('checks every copy of a repeated callback in the query, not just the last', async () => {
         const sentBefore = h.sent.length;
         for (const field of ['callbackURL', 'errorCallbackURL', 'newUserCallbackURL']) {

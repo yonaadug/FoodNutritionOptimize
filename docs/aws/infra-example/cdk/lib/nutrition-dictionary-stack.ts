@@ -116,6 +116,11 @@ export class NutritionDictionaryStack extends Stack {
     // ---------------------------------------------------------------- alerts
     const alerts = new sns.Topic(this, 'Alerts', { displayName: `NutritionDictionary ${props.stage} alerts` });
     if (props.alertEmail) alerts.addSubscription(new subs.EmailSubscription(props.alertEmail));
+    // One email to the owner per new account, with the person's address (owner decision
+    // 2026-11-25; food-nutrition-app/lib/auth/signup-notice.ts). Prod only: dev sign-ups are
+    // testing. Its own topic, so the owner can unsubscribe from these alone.
+    const signups = isProd ? new sns.Topic(this, 'Signups', { displayName: 'NutritionDictionary new accounts' }) : undefined;
+    if (signups && props.alertEmail) signups.addSubscription(new subs.EmailSubscription(props.alertEmail));
     // Allow AWS Budgets to publish to the topic.
     alerts.addToResourcePolicy(new iam.PolicyStatement({
       actions: ['sns:Publish'],
@@ -283,6 +288,8 @@ export class NutritionDictionaryStack extends Stack {
         // CloudFront adds this header (viewer IP:port) through the AllViewerExceptHostHeader
         // origin request policy below. Without it every visitor shares one sign-in rate limit.
         AUTH_IP_HEADERS: 'cloudfront-viewer-address',
+        // New-account emails to the owner (prod only; unset means none are sent).
+        ...(signups ? { SIGNUP_TOPIC_ARN: signups.topicArn } : {}),
 
         // Plus (docs/STRIPE_PLAN.md). Keys come from SSM; test mode in dev, live in prod.
         STRIPE_MODE: stripeMode,
@@ -306,6 +313,7 @@ export class NutritionDictionaryStack extends Stack {
       },
       logGroup: webLogs,
     });
+    signups?.grantPublish(web);
     // The table and its two indexes, with only the calls the app makes (TABLE_ACTIONS).
     const grantTable = (fn: lambda.IFunction) => fn.addToRolePolicy(new iam.PolicyStatement({
       actions: TABLE_ACTIONS,
@@ -742,6 +750,7 @@ export class NutritionDictionaryStack extends Stack {
     new CfnOutput(this, 'AiWorkerName', { value: aiWorker.functionName });
     new CfnOutput(this, 'AiEnabledParam', { value: aiEnabledParam.parameterName });
     new CfnOutput(this, 'AlertsTopicArn', { value: alerts.topicArn });
+    if (signups) new CfnOutput(this, 'SignupsTopicArn', { value: signups.topicArn });
     new CfnOutput(this, 'KillSwitchTopicArn', { value: killTopic.topicArn });
   }
 }

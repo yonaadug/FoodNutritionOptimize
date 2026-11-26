@@ -2,6 +2,13 @@
 
 Decisions the owner made, newest first. Agents and docs follow these; change them here first.
 
+## 2026-11-25
+
+**New-account emails to the owner**
+- Every new account on the live site sends the owner one email: the person's address, how they signed up (email link or Google) and the time (UTC). Dev sends none.
+- It goes through its own SNS topic (`Signups`, prod only) subscribed to the alert address, so the owner can unsubscribe from these alone. The address never goes to the logs, and a failed or slow notice (2 s limit) never blocks the sign-up.
+- The privacy page says so (version 2026-11-25-draft), and lists Amazon SNS as a processor.
+
 ## 2026-11-20
 
 **AI is paid Plus only** ([STRIPE_PLAN.md](STRIPE_PLAN.md) "Limits")

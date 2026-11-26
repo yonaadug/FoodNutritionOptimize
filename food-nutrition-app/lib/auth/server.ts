@@ -7,6 +7,7 @@ import type { AccountDeps } from './handlers';
 import { toErrorResponse } from './http';
 import { logError } from './log';
 import { createMailer } from './mailer';
+import { createSignupNotifier } from './signup-notice';
 
 /**
  * The real dependencies, created on the first account request and kept for the life
@@ -26,7 +27,7 @@ async function createDeps(): Promise<AccountDeps> {
         config,
         table,
         store: new UserStore(table),
-        auth: createAuth({ table, config, mailer: createMailer(config) }),
+        auth: createAuth({ table, config, mailer: createMailer(config), onAccountCreated: createSignupNotifier() }),
         stripe,
     };
 }

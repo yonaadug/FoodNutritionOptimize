@@ -6,6 +6,7 @@ import { singleTableAdapter } from './adapter';
 import type { AuthConfig } from './config';
 import { authLogger, logEvent, pseudonym } from './log';
 import type { Mailer } from './mailer';
+import { signupMethod, type SignupNotifier } from './signup-notice';
 import { hit, RATE_RULES } from './rate-limit';
 
 /**
@@ -30,8 +31,8 @@ export function confirmationUrl(verifyUrl: string, baseUrl: string): string {
     return `${baseUrl}/account/sign-in/confirm?${params.toString()}`;
 }
 
-export function createAuth(options: { table: SingleTable; config: AuthConfig; mailer: Mailer }) {
-    const { table, config, mailer } = options;
+export function createAuth(options: { table: SingleTable; config: AuthConfig; mailer: Mailer; onAccountCreated?: SignupNotifier | null }) {
+    const { table, config, mailer, onAccountCreated } = options;
     return betterAuth({
         appName: 'NutritionDictionary',
         baseURL: config.baseUrl,
@@ -73,6 +74,21 @@ export function createAuth(options: { table: SingleTable; config: AuthConfig; ma
         telemetry: { enabled: false },
         logger: authLogger,
         databaseHooks: {
+            user: {
+                create: {
+                    // The owner hears about each new account (lib/auth/signup-notice.ts). Never
+                    // blocks or fails the sign-up, and the address never reaches the logs.
+                    after: async (user, context) => {
+                        logEvent('auth.account_created', { user: pseudonym(user.id, config.secret) });
+                        if (!onAccountCreated) return;
+                        try {
+                            await onAccountCreated({ email: user.email, createdAt: user.createdAt ?? new Date(), method: signupMethod(context?.path) });
+                        } catch (error) {
+                            logEvent('auth.signup_notice_failed', { error: (error as Error)?.name ?? 'Error' });
+                        }
+                    },
+                },
+            },
             session: {
                 create: {
                     // Don't keep a record of where and on what device someone signs in.

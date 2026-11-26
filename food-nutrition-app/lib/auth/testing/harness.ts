@@ -6,11 +6,14 @@ import { createAuth } from '../auth';
 import { loadAuthConfig, type AuthConfig } from '../config';
 import { authEndpoint, type AccountDeps } from '../handlers';
 import type { SignInMail } from '../mailer';
+import type { NewAccount } from '../signup-notice';
 
 export const SITE = 'http://localhost:3604';
 
 export interface Harness extends AccountDeps {
     sent: SignInMail[];
+    /** New-account notices the owner would have been sent. */
+    notices: NewAccount[];
     close(): Promise<void>;
 }
 
@@ -23,12 +26,14 @@ export function harnessOn(table: SingleTable, overrides: Partial<NodeJS.ProcessE
         ...overrides,
     } as NodeJS.ProcessEnv);
     const sent: SignInMail[] = [];
+    const notices: NewAccount[] = [];
     return {
         config,
         table,
         store: new UserStore(table),
         sent,
-        auth: createAuth({ table, config, mailer: async mail => { sent.push(mail); } }),
+        notices,
+        auth: createAuth({ table, config, mailer: async mail => { sent.push(mail); }, onAccountCreated: async account => { notices.push(account); } }),
     };
 }
 

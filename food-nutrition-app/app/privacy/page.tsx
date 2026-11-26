@@ -136,6 +136,7 @@ export default function PrivacyPage() {
             <ul>
                 <li>To run the features you ask for: food lookup, contaminant meters, the planner and the recipe reader.</li>
                 <li>To keep your account: signing you in, and showing your foods, recipes and plans on any device.</li>
+                <li>To tell the person who runs the site that a new account was created: an email with your address, how you signed up and when, sent once when you create the account.</li>
                 <li>To run Plus, if you subscribe: checking your plan and limits, and letting you manage it.</li>
                 <li>To send the emails you ask for, such as sign-in links. We don&apos;t send marketing email.</li>
                 <li>To keep the site secure and working: rate limits, error logs and preventing abuse.</li>
@@ -188,6 +189,11 @@ export default function PrivacyPage() {
                             <th scope="row">AWS: Amazon SES</th>
                             <td>Sends sign-in emails from no-reply@nutritiondictionary.com</td>
                             <td>Your email address and the sign-in link</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">AWS: Amazon SNS</th>
+                            <td>Emails the person who runs the site when a new account is created</td>
+                            <td>Your email address, how you signed up and when</td>
                         </tr>
                         <tr>
                             <th scope="row">AWS: Amazon Bedrock</th>

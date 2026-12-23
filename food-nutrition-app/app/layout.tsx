@@ -1,6 +1,10 @@
+// Fonts, self-hosted from npm (the CSP allows only this site): Fraunces for headings, Nunito Sans for text.
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/fraunces/opsz-italic.css';
+import '@fontsource-variable/nunito-sans/wght.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import TopVine from '@/components/decor/TopVine';
 import SiteHeader, { SkipLink } from '@/components/shell/SiteHeader';
 import SiteFooter from '@/components/shell/SiteFooter';
 import { Suspense } from 'react';
@@ -8,8 +12,6 @@ import NavigationEffects from '@/components/shell/NavigationEffects';
 import RouteTransition from '@/components/shell/RouteTransition';
 import Toaster from '@/components/ui/Toaster';
 import { SITE_NAME, SITE_TAGLINE, SITE_URL } from '@/lib/nav';
-
-const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
 export const metadata: Metadata = {
     metadataBase: new URL(SITE_URL),
@@ -32,8 +34,8 @@ export const viewport: Viewport = {
     width: 'device-width',
     initialScale: 1,
     themeColor: [
-        { media: '(prefers-color-scheme: light)', color: '#f6f7f9' },
-        { media: '(prefers-color-scheme: dark)', color: '#0b1120' },
+        { media: '(prefers-color-scheme: light)', color: '#fbfaf6' },
+        { media: '(prefers-color-scheme: dark)', color: '#161a17' },
     ],
 };
 
@@ -48,8 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <head>
                 <script dangerouslySetInnerHTML={{ __html: themeScript }} />
             </head>
-            <body className={inter.className}>
+            <body>
                 <SkipLink />
+                <TopVine />
                 <SiteHeader />
                 {/* Pages render their own <main>; this is the skip link's target. */}
                 {/* --- Page changes: cross-fade, scroll and focus (components/shell/RouteTransition.tsx, NavigationEffects.tsx) --- */}

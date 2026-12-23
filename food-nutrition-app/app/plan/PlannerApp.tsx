@@ -29,7 +29,7 @@ import { PageDecor } from '@/components/decor';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/planner/ui';
+import { Spinner } from '@/components/ui/spinner';
 
 /**
  * Runs before the first paint of a full page load: marks a browser that already has a plan
@@ -41,12 +41,9 @@ const RETURNING_SCRIPT = "try{var a=JSON.parse(localStorage.getItem('selectedFoo
 /** The page column's vertical rhythm (COMPONENTS.md: pt-10 md:pt-14 for pages that aren't heroes). */
 const PAGE = 'pt-8 pb-16 md:pt-12';
 
-/**
- * The side vine and molecules. The planner's column is 1280px wide, so they only show where
- * the margins clear it (PageDecor's own floor is for a 1120px column).
- */
+/** The side vine and molecules, beside the planner's 1280px column (they show from 1840px wide). */
 function Decor() {
-    return <div className="hidden min-[1840px]:block"><PageDecor vine="left" content="default" /></div>;
+    return <PageDecor vine="left" content="wide" />;
 }
 
 type OpenState = 'opening' | 'signed-out' | 'not-found' | 'too-long' | 'failed' | null;

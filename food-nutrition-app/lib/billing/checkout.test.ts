@@ -90,12 +90,76 @@ for (const backend of backends) {
             assert.equal((await ents.get(userId))?.subscriptionStatus, undefined, 'Checkout alone changes nothing');
         });
 
-        it('won\'t sell Plus twice', async () => {
+        it('won\'t sell Plus twice: a subscriber is sent to the Customer Portal instead', async () => {
+            for (const status of ['active', 'past_due', 'unpaid', 'trialing', 'incomplete', 'paused']) {
+                const { deps, cookie, userId } = await newUser();
+                await makePlus(userId);
+                await ents.update(userId, r => ({ ...r, subscriptionStatus: status, pastDueSince: status === 'past_due' ? new Date().toISOString() : null }));
+                for (const interval of ['month', 'year']) {
+                    const res = await checkout(deps, cookie, { interval });
+                    assert.equal(res.status, 200, status);
+                    const body = await res.json();
+                    assert.match(body.url, /^https:\/\/billing\.stripe\.com\//, status);
+                    assert.equal(body.portal, true);
+                }
+                assert.equal(stripe.count('checkout.sessions.create'), 0, `${status}: no second subscription`);
+                assert.equal(stripe.count('customers.create'), 0);
+                const params = stripe.calls.find(c => c.method === 'billingPortal.sessions.create')!.args[0] as Record<string, string>;
+                assert.equal(params.customer, `cus_${userId}`);
+                assert.equal(params.return_url, 'http://localhost:3604/account');
+            }
+        });
+
+        it('a free account and a trial account can each start Checkout, monthly and yearly', async () => {
+            for (const role of ['trial', 'free'] as const) {
+                const { deps, cookie, userId } = await newUser();
+                await ents.ensure(userId);
+                if (role === 'free') await ents.update(userId, r => ({ ...r, trialStartedAt: new Date(Date.now() - 30 * DAY).toISOString() }));
+                for (const [interval, price] of [['month', 'price_test_monthly'], ['year', 'price_test_annual']]) {
+                    const res = await checkout(deps, cookie, { interval });
+                    assert.equal(res.status, 200, `${role} ${interval}`);
+                    assert.match((await res.json()).url, /^https:\/\/checkout\.stripe\.com\//);
+                    const params = stripe.calls.filter(c => c.method === 'checkout.sessions.create').at(-1)!.args[0] as Record<string, any>;
+                    assert.deepEqual(params.line_items, [{ price, quantity: 1 }]);
+                    assert.equal(params.client_reference_id, userId);
+                    assert.equal(params.metadata.userId, userId);
+                    assert.equal(new URL(params.success_url.replace('{CHECKOUT_SESSION_ID}', 'x')).origin, 'http://localhost:3604', 'back to this site');
+                    assert.equal(new URL(params.cancel_url).origin, 'http://localhost:3604');
+                }
+            }
+        });
+
+        it('a cancelled subscriber can subscribe again, with the same Stripe customer', async () => {
             const { deps, cookie, userId } = await newUser();
             await makePlus(userId);
-            const res = await checkout(deps, cookie);
-            assert.equal(res.status, 409);
-            assert.equal((await res.json()).code, 'conflict');
+            await ents.update(userId, r => ({ ...r, subscriptionStatus: 'canceled' }));
+            const res = await checkout(deps, cookie, { interval: 'year' });
+            assert.equal(res.status, 200);
+            assert.match((await res.json()).url, /^https:\/\/checkout\.stripe\.com\//);
+            assert.equal(stripe.count('customers.create'), 0);
+            const params = stripe.calls.find(c => c.method === 'checkout.sessions.create')!.args[0] as Record<string, any>;
+            assert.equal(params.customer, `cus_${userId}`);
+        });
+
+        it('without price ids, finds the prices by their lookup keys (plus_monthly, plus_annual), once', async () => {
+            const { cookie } = await newUser();
+            const lookup = fakeStripe({ STRIPE_MODE: 'test', STRIPE_TEST_SECRET_KEY: 'sk_test_x' });
+            lookup.prices.push(
+                { id: 'price_old_monthly', lookup_key: 'plus_monthly', active: false },
+                { id: 'price_lk_monthly', lookup_key: 'plus_monthly', active: true },
+                { id: 'price_lk_annual', lookup_key: 'plus_annual', active: true },
+            );
+            const deps = { ...h, stripe: lookup.provider } as BillingDeps;
+            assert.equal((await checkout(deps, cookie, { interval: 'month' })).status, 200);
+            assert.equal((await checkout(deps, cookie, { interval: 'year' })).status, 200);
+            const sessions = lookup.calls.filter(c => c.method === 'checkout.sessions.create').map(c => (c.args[0] as Record<string, any>).line_items[0].price);
+            assert.deepEqual(sessions, ['price_lk_monthly', 'price_lk_annual']);
+            assert.equal(lookup.count('prices.list'), 1, 'cached');
+
+            const none = fakeStripe({ STRIPE_MODE: 'test', STRIPE_TEST_SECRET_KEY: 'sk_test_x' });
+            const res = await checkout({ ...h, stripe: none.provider } as BillingDeps, cookie, { interval: 'month' });
+            assert.equal(res.status, 503);
+            assert.equal(none.count('checkout.sessions.create'), 0);
         });
 
         it('with billing not set up, says so and calls nothing', async () => {
@@ -231,6 +295,61 @@ for (const backend of backends) {
             assert.equal(body.error, CANCEL_FAILED_MESSAGE);
             assert.ok(await h.store.getProfile(userId), 'the account is still there');
             assert.equal((await call(deps, getMe, siteRequest('/api/me', { cookie })).then(r => r.json())).user.id, userId, 'still signed in');
+        });
+
+        it('deletion cancels every open subscription of the customer, not only the one on record', async () => {
+            const { deps, cookie, userId, email } = await newUser();
+            const recorded = await makePlus(userId);
+            // Checkout finished in a second tab: a second subscription the record doesn't track.
+            const stray = subscription({ customer: `cus_${userId}` });
+            stripe.subscriptions.set(stray.id, stray);
+            const old = subscription({ customer: `cus_${userId}`, status: 'canceled' });
+            stripe.subscriptions.set(old.id, old);
+            assert.equal((await remove(deps, cookie, email)).status, 200);
+            assert.deepEqual(stripe.calls.filter(c => c.method === 'subscriptions.cancel').map(c => c.args[0]).sort(), [recorded.id, stray.id].sort());
+            assert.equal(stripe.subscriptions.get(stray.id)?.status, 'canceled');
+            assert.equal(await h.store.getProfile(userId), null);
+        });
+
+        it('a cancelled subscription on record: a stray open one is cancelled too, and Stripe being down doesn\'t block deletion', async () => {
+            const first = await newUser();
+            const sub = await makePlus(first.userId);
+            stripe.subscriptions.get(sub.id)!.status = 'canceled';
+            await ents.update(first.userId, r => ({ ...r, subscriptionStatus: 'canceled' }));
+            const stray = subscription({ customer: `cus_${first.userId}` });
+            stripe.subscriptions.set(stray.id, stray);
+            assert.equal((await remove(first.deps, first.cookie, first.email)).status, 200);
+            assert.equal(stripe.subscriptions.get(stray.id)?.status, 'canceled');
+
+            const second = await newUser();
+            await makePlus(second.userId);
+            await ents.update(second.userId, r => ({ ...r, subscriptionStatus: 'canceled' }));
+            stripe.failures.set('subscriptions.list', Object.assign(new Error('down'), { type: 'StripeConnectionError' }));
+            assert.equal((await remove(second.deps, second.cookie, second.email)).status, 200);
+            assert.equal(await h.store.getProfile(second.userId), null);
+        });
+
+        it('Stripe down: an active subscriber\'s deletion is refused cleanly and can be retried', async () => {
+            const { deps, cookie, userId, email } = await newUser();
+            const sub = await makePlus(userId);
+            stripe.failures.set('subscriptions.list', Object.assign(new Error('ECONNREFUSED'), { type: 'StripeConnectionError' }));
+            const res = await remove(deps, cookie, email);
+            assert.equal(res.status, 502);
+            assert.equal((await res.json()).code, 'subscription_cancel_failed');
+            assert.ok(await h.store.getProfile(userId));
+            assert.equal((await ents.get(userId))?.subscriptionStatus, 'active', 'nothing changed');
+            stripe.failures.clear();
+            assert.equal((await remove(deps, cookie, email)).status, 200, 'the retry works');
+            assert.equal(stripe.subscriptions.get(sub.id)?.status, 'canceled');
+        });
+
+        it('the portal with Stripe down is a friendly 502', async () => {
+            const { deps, cookie, userId } = await newUser();
+            await makePlus(userId);
+            stripe.failures.set('billingPortal.sessions.create', Object.assign(new Error('down'), { type: 'StripeConnectionError' }));
+            const res = await portal(deps, cookie);
+            assert.equal(res.status, 502);
+            assert.equal((await res.json()).code, 'billing_unavailable');
         });
 
         it('with billing off, an account with a subscription isn\'t deleted', async () => {

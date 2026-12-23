@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { verifyStripeSignature, type StripeApi, type StripeProvider, type StripeSubscriptionLike } from '../stripe-client';
+import { stripeId, verifyStripeSignature, type StripeApi, type StripeProvider, type StripeSubscriptionLike } from '../stripe-client';
 import { loadStripeConfig } from '../stripe-config';
 
 /**
@@ -58,6 +58,8 @@ export function event(type: string, object: object, extra: { id?: string; livemo
 export interface FakeStripe {
     provider: StripeProvider;
     subscriptions: Map<string, StripeSubscriptionLike>;
+    /** Prices that prices.list finds by lookup key. Empty unless a test adds some. */
+    prices: { id: string; lookup_key: string; active: boolean }[];
     calls: { method: string; args: unknown[] }[];
     /** Make the next calls of a method throw this error. */
     failures: Map<string, unknown>;
@@ -73,6 +75,7 @@ export function fakeStripe(env: Record<string, string | undefined> = TEST_ENV): 
         if (failures.has(method)) throw failures.get(method);
     };
     const customers = new Map<string, string>();
+    const prices: FakeStripe['prices'] = [];
     const api: StripeApi = {
         customers: {
             create: async (params, options) => {
@@ -99,7 +102,17 @@ export function fakeStripe(env: Record<string, string | undefined> = TEST_ENV): 
                 },
             },
         },
+        prices: {
+            list: async params => {
+                record('prices.list', params);
+                return { data: prices.filter(p => params.lookup_keys.includes(p.lookup_key) && (params.active === undefined || p.active === params.active)) };
+            },
+        },
         subscriptions: {
+            list: async params => {
+                record('subscriptions.list', params);
+                return { data: [...subscriptions.values()].filter(s => stripeId(s.customer) === params.customer).map(s => structuredClone(s)) };
+            },
             retrieve: async id => {
                 record('subscriptions.retrieve', id);
                 const sub = subscriptions.get(id);
@@ -127,6 +140,7 @@ export function fakeStripe(env: Record<string, string | undefined> = TEST_ENV): 
             verifyWebhook: verifyStripeSignature,
         },
         subscriptions,
+        prices,
         calls,
         failures,
         count: method => calls.filter(c => c.method === method).length,

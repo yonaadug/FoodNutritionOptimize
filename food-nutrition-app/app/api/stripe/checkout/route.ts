@@ -6,7 +6,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/stripe/checkout { interval: 'month' | 'year' }
- * 200: { url } of a Stripe-hosted Checkout page. 401 signed out, 409 already Plus,
+ * 200: { url } of a Stripe-hosted Checkout page, or { url, portal: true } of the Customer
+ * Portal for someone already subscribed (the page follows either). 401 signed out,
  * 503 billing not set up (or a live key refused on this machine), 502 Stripe unreachable.
  */
 export const POST = accountRoute('stripe-checkout', (request, deps) => postCheckout(request, deps as BillingDeps));

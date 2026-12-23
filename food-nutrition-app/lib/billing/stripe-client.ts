@@ -41,8 +41,12 @@ export interface StripeApi {
     billingPortal: {
         sessions: { create(params: { customer: string; return_url: string; configuration?: string }): Promise<{ url: string }> };
     };
+    prices: {
+        list(params: { lookup_keys: string[]; active?: boolean; limit?: number }): Promise<{ data: { id: string; lookup_key?: string | null; active?: boolean; livemode?: boolean }[] }>;
+    };
     subscriptions: {
         retrieve(id: string): Promise<StripeSubscriptionLike>;
+        list(params: { customer: string; status?: string; limit?: number }): Promise<{ data: StripeSubscriptionLike[] }>;
         cancel(id: string, params?: Record<string, unknown>): Promise<StripeSubscriptionLike>;
     };
 }
@@ -68,10 +72,13 @@ export function createStripeProvider(env: Record<string, string | undefined> = p
         config,
         api() {
             if (!config.ok) return Promise.reject(new Error(`Stripe is off: ${config.ownerMessage}`));
+            const { apiBase } = config.settings;
             client ??= import('stripe').then(({ default: Stripe }) => new Stripe(config.settings.secretKey, {
                 maxNetworkRetries: 2,
                 timeout: 20_000,
                 appInfo: { name: 'NutritionDictionary' },
+                // A local Stripe mock, in test mode only (stripe-config.ts checks STRIPE_TEST_API_BASE).
+                ...(apiBase ? { ...apiBase, telemetry: false } : {}),
             }) as unknown as StripeApi);
             return client;
         },

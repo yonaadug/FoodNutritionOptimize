@@ -118,7 +118,8 @@ describe('skeletonFor', () => {
         assert.equal(skeletonFor('/nutrients/vitamin-d'), 'food-list');
         assert.equal(skeletonFor('/account'), 'account');
         assert.equal(skeletonFor('/account/history'), 'account');
-        assert.equal(skeletonFor('/account/sign-in?next=/plan'), 'account');
+        assert.equal(skeletonFor('/account/sign-in?next=/plan'), 'sign-in');
+        assert.equal(skeletonFor('/account/sign-in/confirm'), 'sign-in');
     });
     it('has none for pages built ahead of time, which arrive in one quick trip', () => {
         for (const p of ['/plan', '/plan#goals', '/recipes', '/recipes?id=abc', '/methodology', '/accounts']) {

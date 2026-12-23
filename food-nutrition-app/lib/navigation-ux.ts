@@ -37,7 +37,7 @@ export function shouldMoveFocus(active: Element | null, content: Element | null,
 }
 
 /** The loading skeletons there are, one per kind of page that reads the database. */
-export type SkeletonKind = 'home' | 'food' | 'food-list' | 'link-index' | 'account';
+export type SkeletonKind = 'home' | 'food' | 'food-list' | 'link-index' | 'account' | 'sign-in';
 
 /**
  * Which skeleton stands in for a page while it loads. Null for the pages that are built
@@ -51,6 +51,7 @@ export function skeletonFor(pathname: string): SkeletonKind | null {
     if (p === '/food/category' || p === '/nutrients') return 'link-index';
     if (/^\/food\/category\/[^/]+$/.test(p) || /^\/nutrients\/[^/]+$/.test(p)) return 'food-list';
     if (/^\/food\/[^/]+$/.test(p)) return 'food';
+    if (p === '/account/sign-in' || p.startsWith('/account/sign-in/')) return 'sign-in';
     if (p === '/account' || p.startsWith('/account/')) return 'account';
     return null;
 }

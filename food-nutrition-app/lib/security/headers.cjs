@@ -3,7 +3,7 @@
  * next.config.js loads it; lib/security/headers.test.ts checks it.
  *
  * The Content-Security-Policy allows only what the site uses: its own scripts, styles,
- * fonts (next/font serves Inter from this origin) and API, plus data: and blob: images
+ * fonts (Fraunces and Nunito Sans, bundled from npm by app/layout.tsx and served from this origin) and API, plus data: and blob: images
  * for the recipe photo preview and the grocery-list download. Nothing is framed, and
  * nothing may frame the site.
  *

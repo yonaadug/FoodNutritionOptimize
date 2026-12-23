@@ -1,8 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { LoaderCircleIcon } from 'lucide-react';
+import { MOLECULES, moleculesFor, PageDecor, type MoleculeId } from '@/components/decor';
+import { dailyValue } from '@/components/planner/nutrients';
+import PageContainer from '@/components/shell/PageContainer';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
 import Icon from '@/components/ui/Icon';
+import { Input } from '@/components/ui/input';
 import IntentLink from '@/components/ui/IntentLink';
+import { Label } from '@/components/ui/label';
 import type { AiReadNote } from '@/lib/billing/types';
 import { currentUserId, fetchHistoryItem, refreshCurrentUser, useCurrentUser } from '@/lib/auth/client';
 import { LOCAL_DATA_CLEARED_EVENT } from '@/lib/local-data';
@@ -19,7 +28,7 @@ import { downscaleForUpload } from './downscale';
 import IngredientTable from './IngredientTable';
 import RecipeStart from './RecipeStart';
 import RecipeTotals from './RecipeTotals';
-import styles from './recipes.module.css';
+import { cn } from '@/lib/utils';
 
 function browserStorage(): Storage | null {
     try {
@@ -50,6 +59,9 @@ const emitRecents = () => recentsListeners.forEach(l => l());
 
 /** How long edits must settle before the record is saved and reported. */
 const SAVE_DEBOUNCE_MS = 800;
+
+/** The start screen's molecules: what the example (banana oat pancakes) is rich in. */
+const START_MOLECULES = moleculesFor(['vitamin_b6_mg', 'riboflavin_mg', 'folate_ug', 'vitamin_c_mg'], 4);
 
 type Phase = 'start' | 'reading' | 'editing';
 
@@ -367,7 +379,7 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
 
     if (phase === 'start' || !editor && phase !== 'reading') {
         return (
-            <main className={`container ${styles.page}`}>
+            <RecipePage width="reading" molecules={START_MOLECULES} className="gap-10 pt-12 md:gap-12 md:pt-20">
                 <RecipeStart
                     error={failure?.message ?? null}
                     errorCode={failure?.code ?? null}
@@ -380,61 +392,70 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
                     onOpenRecent={r => void onOpenRecent(r)}
                     onRemoveRecent={onRemoveRecent}
                 />
-            </main>
+            </RecipePage>
         );
     }
 
     if (phase === 'reading') {
         return (
-            <main className={`container ${styles.page}`}>
-                <div className={`panel ${styles.reading}`} role="status">
+            <RecipePage width="reading" molecules={START_MOLECULES}>
+                <div className={cn(cardVariants(), 'items-center gap-4 px-6 py-12 text-center')} role="status">
                     {readingPhoto && photoUrl && (
                         // A local object URL for a preview: next/image doesn't apply.
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img className={styles.readingPhoto} src={photoUrl} alt="Your photo" />
+                        <img className="max-h-[220px] max-w-[220px] rounded-lg object-cover" src={photoUrl} alt="Your photo" />
                     )}
-                    <span className="spinner" aria-hidden="true" />
-                    <p className={styles.readingText}>{openingSaved ? 'Opening your recipe…' : 'Reading your recipe…'}</p>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={cancelReading}>Cancel</button>
+                    <LoaderCircleIcon className="size-8 animate-spin text-primary" aria-hidden="true" />
+                    <p className="font-heading text-xl font-semibold">{openingSaved ? 'Opening your recipe…' : 'Reading your recipe…'}</p>
+                    <Button variant="ghost" onClick={cancelReading}>Cancel</Button>
                 </div>
-            </main>
+            </RecipePage>
         );
     }
 
+    const hasTotals = nutrition!.totalGrams > 0;
     return (
-        <main className={`container ${styles.page}`}>
-            <div className={styles.editorHead}>
-                <div className={styles.titleBlock}>
-                    <h1 className="section-title" ref={heading} tabIndex={-1}>Check your recipe</h1>
-                    <p className="small muted">Fix anything we misread. The totals update as you go.</p>
+        <RecipePage
+            width="default"
+            molecules={moleculesFor(richestNutrients(nutrition!), 4, START_MOLECULES)}
+            // Below 960px the totals' headline is a bar fixed to the bottom of the screen: leave room for it.
+            className={cn('gap-6', hasTotals && 'max-[959px]:pb-28')}
+        >
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                    <h1 className="focus:outline-none" ref={heading} tabIndex={-1}>Check your recipe</h1>
+                    <p className="text-muted-foreground">Fix anything we misread. The totals update as you go.</p>
                 </div>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={startOver}>
-                    <Icon name="arrowLeft" size={15} /> New recipe
-                </button>
+                <Button variant="outline" onClick={startOver}>
+                    <Icon name="arrowLeft" size={16} /> New recipe
+                </Button>
             </div>
 
             {user && editor!.unclaimed && (
-                <div className={styles.noticeInfo} role="note" data-testid="recipe-unclaimed">
+                <Alert variant="info" role="note" data-testid="recipe-unclaimed">
                     <Icon name="info" size={18} />
-                    <div>
-                        This recipe was made before you signed in, so it&apos;s only in this browser.{' '}
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
+                    <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <span>This recipe was made before you signed in, so it&apos;s only in this browser.</span>{' '}
+                        <Button variant="outline" size="sm" onClick={() => {
                             patch(s => ({ ...s, unclaimed: false }));
                             notify('Saved to your account.');
-                        }}>Save to my account</button>
-                    </div>
-                </div>
+                        }}>Save to my account</Button>
+                    </AlertDescription>
+                </Alert>
             )}
 
             <Notices state={editor!} photoUrl={photoUrl} aiNote={aiNote} />
 
-            <div className={styles.editorGrid}>
-                <section className={`panel ${styles.editorMain}`} aria-label="Recipe details and ingredients">
-                    <div className={styles.metaRow}>
-                        <div className={`field ${styles.titleField}`}>
-                            <label className="field-label" htmlFor="recipe-title">Recipe name</label>
-                            <input
-                                id="recipe-title" className="input" value={editor!.title} maxLength={120} placeholder={UNTITLED_RECIPE}
+            <div className="grid items-start gap-6 min-[960px]:grid-cols-[minmax(0,1fr)_340px]">
+                <section
+                    className={cn(cardVariants(), 'min-w-0 gap-6 px-4 sm:px-6')}
+                    aria-label="Recipe details and ingredients"
+                >
+                    <div className="flex items-start gap-3">
+                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                            <Label htmlFor="recipe-title">Recipe name</Label>
+                            <Input
+                                id="recipe-title" value={editor!.title} maxLength={120} placeholder={UNTITLED_RECIPE}
                                 onChange={e => { const title = e.target.value; patch(s => ({ ...s, title })); }}
                             />
                         </div>
@@ -450,8 +471,40 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
                 </section>
                 <RecipeTotals state={editor!} nutrition={nutrition!} />
             </div>
-        </main>
+        </RecipePage>
     );
+}
+
+/**
+ * The page's <main>, with the side decor: the vine down the right, as on a food page, and
+ * molecules down the left. The start screen is a 760px reading column; the editor needs
+ * 1120px for the ingredients beside the totals.
+ */
+function RecipePage({ width, molecules, className, children }: {
+    width: 'reading' | 'default';
+    molecules: readonly MoleculeId[];
+    className?: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <PageContainer width={width} className={cn('flex flex-col gap-6 pt-10 pb-16 md:pt-14', className)}>
+            <PageDecor vine="right" molecules={molecules} content={width} />
+            {children}
+        </PageContainer>
+    );
+}
+
+/** The decor's nutrients (vitamin D, C, folate...) this recipe gives most of, by % Daily Value per serving. */
+function richestNutrients(nutrition: RecipeNutrition): string[] {
+    return MOLECULES.flatMap(m => m.nutrients)
+        .map(key => {
+            const dv = dailyValue(key);
+            const value = nutrition.perServing[key]?.value;
+            return { key, share: dv && value ? value / dv : 0 };
+        })
+        .filter(n => n.share > 0)
+        .sort((a, b) => b.share - a.share)
+        .map(n => n.key);
 }
 
 /** Keeps what the person is typing ("1.", "") and only reports valid servings. */
@@ -459,10 +512,10 @@ function ServingsField({ servings, onChange }: { servings: number; onChange: (n:
     const [draft, setDraft] = useState<string | null>(null);
     const parsed = draft === null ? servings : clampServings(Number(draft));
     return (
-        <div className={`field ${styles.servingsField}`}>
-            <label className="field-label" htmlFor="recipe-servings">Servings</label>
-            <input
-                id="recipe-servings" className="input" type="number" inputMode="decimal" min={0.5} max={200} step="any"
+        <div className="flex w-[110px] flex-none flex-col gap-1.5 max-[680px]:w-[88px]">
+            <Label htmlFor="recipe-servings">Servings</Label>
+            <Input
+                id="recipe-servings" className="tabular-nums" type="number" inputMode="decimal" min={0.5} max={200} step="any"
                 value={draft ?? String(servings)}
                 aria-invalid={parsed === null}
                 aria-describedby={parsed === null ? 'recipe-servings-error' : undefined}
@@ -473,7 +526,7 @@ function ServingsField({ servings, onChange }: { servings: number; onChange: (n:
                 }}
                 onBlur={() => setDraft(null)}
             />
-            {parsed === null && <span id="recipe-servings-error" className={styles.fieldError}>Enter a number above 0.</span>}
+            {parsed === null && <span id="recipe-servings-error" className="text-[13px] text-danger">Enter a number above 0.</span>}
         </div>
     );
 }
@@ -481,54 +534,57 @@ function ServingsField({ servings, onChange }: { servings: number; onChange: (n:
 function Notices({ state, photoUrl, aiNote }: { state: EditorState; photoUrl: string | null; aiNote: AiReadNote | null }) {
     const isPhoto = state.source === 'image';
     return (
-        <div className={styles.notices}>
+        <div className="flex flex-col gap-2.5 empty:hidden">
             {aiNote && !isPhoto && (
-                <div className={styles.noticeWarn} role="note" data-testid="recipe-ai-note" data-code={aiNote.code}>
+                <Alert variant="warning" role="note" data-testid="recipe-ai-note" data-code={aiNote.code}>
                     <Icon name="alert" size={18} />
-                    <div>
+                    <AlertDescription className="block text-foreground">
                         {aiNote.message}
                         {aiNote.upgradeUrl === '/plus' && <>{' '}<IntentLink href="/plus">See what Plus adds</IntentLink></>}
                         {aiNote.upgradeUrl === '/account' && <>{' '}<IntentLink href="/account">Go to your account</IntentLink></>}
-                    </div>
-                </div>
+                    </AlertDescription>
+                </Alert>
             )}
             {isPhoto && state.platedMeal && (
-                <div className={styles.noticeWarn} role="note">
+                <Alert variant="warning" role="note">
                     <Icon name="alert" size={18} />
-                    <div>
+                    <AlertDescription className="block text-foreground">
                         <strong>This is a rough estimate from a photo.</strong>{' '}
                         A photo can show what&apos;s on the plate, but not how much, and it can&apos;t show oil or butter used in cooking.
                         In published tests, AI calorie estimates from meal photos were typically off by about 20–40%, and vitamins and minerals can be further off.
                         Check each amount below, and weigh the food if accuracy matters to you.
-                    </div>
-                </div>
+                    </AlertDescription>
+                </Alert>
             )}
             {isPhoto && !state.platedMeal && (
-                <div className={styles.noticeInfo} role="note">
+                <Alert role="note">
                     <Icon name="info" size={18} />
-                    <div>Read from your photo. Compare the amounts with your recipe, especially if it&apos;s handwritten.</div>
-                </div>
+                    <AlertDescription className="block">Read from your photo. Compare the amounts with your recipe, especially if it&apos;s handwritten.</AlertDescription>
+                </Alert>
             )}
             {state.provider === 'mock' && (
-                <div className={styles.noticeInfo} role="note">
+                <Alert role="note">
                     <Icon name="info" size={18} />
-                    <div>
-                        <strong>Demo mode.</strong> No AI is connected, so pasted text uses our built-in reader
+                    <AlertDescription className="block">
+                        <strong className="text-foreground">Demo mode.</strong> No AI is connected, so pasted text uses our built-in reader
                         {isPhoto ? ', and this photo result is a built-in sample, not a reading of your photo.' : '.'}
-                    </div>
-                </div>
+                    </AlertDescription>
+                </Alert>
             )}
             {state.warnings.filter(w => !(state.provider === 'mock' && /^Demo mode/.test(w))).map(w => (
-                <div key={w} className={styles.noticeInfo} role="note">
-                    <Icon name="info" size={18} /><div>{w}</div>
-                </div>
+                <Alert key={w} role="note">
+                    <Icon name="info" size={18} /><AlertDescription className="block">{w}</AlertDescription>
+                </Alert>
             ))}
             {photoUrl && (
-                <details className={styles.photoDetails}>
-                    <summary>Show my photo</summary>
+                <details className="group">
+                    <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full font-semibold text-primary hover:text-primary-hover [&::-webkit-details-marker]:hidden">
+                        <Icon name="chevronDown" size={16} className="transition-transform group-open:rotate-180" />
+                        Show my photo
+                    </summary>
                     {/* A local object URL that never leaves this page: next/image doesn't apply. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img className={styles.photo} src={photoUrl} alt="The photo you added" />
+                    <img className="mt-2 block max-h-[420px] max-w-[min(100%,420px)] rounded-lg border border-border" src={photoUrl} alt="The photo you added" />
                 </details>
             )}
         </div>

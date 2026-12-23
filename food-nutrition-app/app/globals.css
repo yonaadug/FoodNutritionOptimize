@@ -549,7 +549,6 @@
   .secondary { color: var(--text-secondary); }
   .small { font-size: 13px; }
   .tiny { font-size: 12px; }
-  .nowrap { white-space: nowrap; }
   .tabular { font-variant-numeric: tabular-nums; }
   .stack { display: flex; flex-direction: column; gap: var(--space-3); }
   .stack-lg { display: flex; flex-direction: column; gap: var(--space-5); }
@@ -847,7 +846,6 @@
   @media (max-width: 640px) {
     .goal-row { grid-template-columns: auto 1fr; }
     .goal-inputs { grid-column: 1 / -1; padding-left: 52px; }
-    .goal-row .goal-ref-col { display: none; }
   }
 
   /* ---------------- action bar ---------------- */
@@ -916,7 +914,6 @@
   .meal-household { font-size: 13px; color: var(--text-secondary); }
   .meal-kcal { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
-  .progress-grid { display: grid; gap: 14px 28px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
   .progress-item { font-size: 13px; }
   .progress-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .progress-name { font-weight: 600; }

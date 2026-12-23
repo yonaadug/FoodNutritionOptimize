@@ -48,7 +48,11 @@ Every text color must reach 4.5:1 on its background (3:1 for 24 px+).
   hidden below 960 px wide (the top vine stays, smaller).
 - Dark mode: vines at lower opacity; molecules inverted to light outlines (`filter: invert(1)`) at ~45%.
 - Regenerate the art with `scripts/design/molecules.py` (RDKit; exact structures from SMILES)
-  and `scripts/design/vines.py`.
+  and `scripts/design/vines.py`. The vines grow node by node along one stem curve: a leaf on
+  alternating sides at every node, and opposite it a grape cluster, a tendril or nothing. Every
+  petiole, cluster stalk and tendril starts on a point computed on that curve, clusters hang
+  straight down from their stalks, and nothing overlaps; the script asserts all of this before
+  it writes the SVGs, so don't hand-edit them.
 
 ## Rules kept from before
 

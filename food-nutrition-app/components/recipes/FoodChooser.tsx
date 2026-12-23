@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { LoaderCircleIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type { AnalyzedIngredient, RecipeFood } from '@/lib/recipes/types';
 import { fetchFood, searchFoods } from './api';
-import styles from './recipes.module.css';
 
 const DEBOUNCE_MS = 250;
 
@@ -61,31 +64,36 @@ export default function FoodChooser({ row, onPick, onClose }: {
 
     return (
         <div
-            className={styles.chooser}
+            className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface-2 p-4"
             role="group"
             aria-label={`Choose a food for ${row.name}`}
             onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
         >
-            <div className={styles.chooserHead}>
-                <label className="field-label" htmlFor={`chooser-${row.id}`}>Search USDA foods</label>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close food search">
-                    <Icon name="x" size={15} />
-                </button>
+            <div className="-mt-1 -mr-1 flex items-center justify-between gap-2">
+                <Label htmlFor={`chooser-${row.id}`}>Search USDA foods</Label>
+                <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close food search">
+                    <Icon name="x" size={16} />
+                </Button>
             </div>
-            <input
-                id={`chooser-${row.id}`} ref={input} className="input" type="search" autoComplete="off"
+            <Input
+                id={`chooser-${row.id}`} ref={input} type="search" autoComplete="off"
                 placeholder={row.name} value={query} onChange={e => setQuery(e.target.value)}
             />
-            {error && <p className={styles.fieldError} role="alert">{error}</p>}
-            <p className="tiny muted" role="status">
+            {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}
+            <p className="min-h-5 text-[13px] text-subtle-foreground" role="status">
                 {searching ? 'Searching…' : showResults ? `${options.length} ${options.length === 1 ? 'food' : 'foods'} found` : options.length ? 'Suggestions' : ''}
             </p>
             {options.length > 0 && (
-                <ul className={styles.chooserList}>
+                <ul className="flex max-h-[280px] flex-col gap-1.5 overflow-y-auto">
                     {options.map(o => (
                         <li key={o.fdcId}>
-                            <button type="button" className={styles.chooserOption} disabled={picking !== null} onClick={() => void pick(o.fdcId)}>
-                                {picking === o.fdcId && <span className="spinner" aria-hidden="true" />}
+                            <button
+                                type="button"
+                                className="flex min-h-11 w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-left text-[15px] text-foreground transition-colors outline-none hover:enabled:border-primary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-55"
+                                disabled={picking !== null}
+                                onClick={() => void pick(o.fdcId)}
+                            >
+                                {picking === o.fdcId && <LoaderCircleIcon className="size-4 flex-none animate-spin text-primary" aria-hidden="true" />}
                                 {o.description}
                             </button>
                         </li>

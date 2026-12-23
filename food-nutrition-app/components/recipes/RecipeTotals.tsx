@@ -4,7 +4,10 @@ import { useEffect, useMemo } from 'react';
 import IntentLink from '@/components/ui/IntentLink';
 import { useRouter } from 'next/navigation';
 import { OlderEntryMark } from '@/components/food/FoodLink';
+import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
 import Icon from '@/components/ui/Icon';
+import { Meter } from '@/components/ui/meter';
 import NutritionLabel from '@/components/NutritionLabel';
 import { dailyValue, nutrientLabel, nutrientUnit } from '@/components/planner/nutrients';
 import { plannerActions, usePlannerState } from '@/hooks/usePlannerState';
@@ -15,7 +18,7 @@ import { recipeServingsInPlan } from '@/lib/planner-recipes';
 import { platedRange, type EditorState } from '@/lib/recipes/editor';
 import { RECIPE_NUTRIENTS, recipeAsFood, recipeFoodId, UNTITLED_RECIPE } from '@/lib/recipes/nutrition';
 import type { NutrientTotal, RecipeNutrition } from '@/lib/recipes/types';
-import styles from './recipes.module.css';
+import { cn } from '@/lib/utils';
 
 const KEY_NUTRIENTS = ['protein_g', 'carbohydrate_g', 'fiber_g', 'total_fat_g', 'saturated_g', 'sodium_mg', 'iron_mg', 'calcium_mg', 'potassium_mg', 'vitamin_d_ug'];
 const MORE_NUTRIENTS = [
@@ -24,19 +27,24 @@ const MORE_NUTRIENTS = [
     'manganese_mg', 'selenium_ug', 'sugars_g', 'cholesterol_mg',
 ];
 
+/** The small print under the totals. */
+const FOOTNOTE = 'text-[13px] text-subtle-foreground';
+
 function amountText(t: NutrientTotal | undefined, unit: string): string {
     if (!t || t.value === null) return '—';
     return `${t.incomplete ? '≥ ' : ''}${fmt(t.value)} ${unit}`;
 }
 
+/** Name, amount and % Daily Value, with the bar under them (the bar is decoration: the numbers are in the text). */
 function NutrientLine({ nutrientKey, total, older }: { nutrientKey: string; total: NutrientTotal | undefined; older: boolean }) {
     const dv = dailyValue(nutrientKey);
     const pct = dv && total?.value !== null && total?.value !== undefined ? Math.round((total.value / dv) * 100) : null;
     return (
-        <li className={styles.nutrientLine} data-nutrient={nutrientKey}>
-            <span className={styles.nutrientName}>{nutrientLabel(nutrientKey)}</span>
-            <span className={styles.nutrientAmount}>{amountText(total, nutrientUnit(nutrientKey))}{older && <OlderEntryMark />}</span>
-            <span className={styles.nutrientPct}>{pct === null ? '' : `${total?.incomplete ? '≥ ' : ''}${pct}%`}</span>
+        <li className="grid grid-cols-[minmax(0,1fr)_auto_3.25rem] items-baseline gap-x-3 gap-y-1.5 text-[15px]" data-nutrient={nutrientKey}>
+            <span className="min-w-0 font-bold">{nutrientLabel(nutrientKey)}</span>
+            <span className="text-right whitespace-nowrap tabular-nums">{amountText(total, nutrientUnit(nutrientKey))}{older && <OlderEntryMark />}</span>
+            <span className="text-right whitespace-nowrap text-muted-foreground tabular-nums">{pct === null ? '' : `${total?.incomplete ? '≥ ' : ''}${pct}%`}</span>
+            {pct !== null && <Meter value={pct} className="col-span-3" />}
         </li>
     );
 }
@@ -76,48 +84,57 @@ export default function RecipeTotals({ state, nutrition }: { state: EditorState;
     };
 
     return (
-        <aside className={styles.totals} id="recipe-totals" aria-label="Nutrition per serving">
+        <aside className="flex min-w-0 flex-col gap-5" id="recipe-totals" aria-label="Nutrition per serving">
             {hasData && (
-                <a href="#recipe-totals" className={styles.stickyTotal}>
-                    <span><strong>{calories?.incomplete ? '≥ ' : ''}{fmt(calories?.value, 0)} kcal</strong> per serving</span>
-                    <span className={styles.stickyHint}>See totals</span>
+                // Below 960px the totals sit under the ingredients: this keeps the headline number in view while editing.
+                <a
+                    href="#recipe-totals"
+                    className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-input bg-card px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-[15px] text-foreground no-underline shadow-lg min-[960px]:hidden"
+                >
+                    <span><strong className="tabular-nums">{calories?.incomplete ? '≥ ' : ''}{fmt(calories?.value, 0)} kcal</strong> per serving</span>
+                    <span className="text-sm font-bold text-primary">See totals</span>
                 </a>
             )}
-            <section className={`panel ${styles.summary}`}>
-                <h2 className="panel-title">Per serving</h2>
+            <section className={cn(cardVariants(), 'gap-3 px-5 sm:px-6')}>
+                <h2 className="text-2xl">Per serving</h2>
                 {!hasData ? (
-                    <p className="small muted">Add an ingredient with an amount to see the nutrition.</p>
+                    <p className="text-[15px] text-muted-foreground">Add an ingredient with an amount to see the nutrition.</p>
                 ) : (
                     <>
-                        <p className={styles.calories} aria-live="polite" data-testid="calories-per-serving">
-                            <span className={styles.caloriesValue}>{calories?.incomplete ? '≥ ' : ''}{fmt(calories?.value, 0)}</span> kcal
-                        </p>
-                        {range && (
-                            <p className={styles.range}>Could be roughly {fmt(range.low, 0)} to {fmt(range.high, 0)} kcal.</p>
-                        )}
-                        <p className="tiny muted">{servingText}</p>
-                        <ul className={styles.nutrientList}>
+                        <div className="flex flex-col gap-0.5">
+                            <p className="font-semibold text-muted-foreground" aria-live="polite" data-testid="calories-per-serving">
+                                <span className="font-heading text-[40px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground tabular-nums">{calories?.incomplete ? '≥ ' : ''}{fmt(calories?.value, 0)}</span> kcal
+                            </p>
+                            {range && (
+                                <p className="text-sm font-bold text-warning">Could be roughly {fmt(range.low, 0)} to {fmt(range.high, 0)} kcal.</p>
+                            )}
+                            <p className={FOOTNOTE}>{servingText}</p>
+                        </div>
+                        <ul className="mt-1 flex flex-col gap-3">
                             {KEY_NUTRIENTS.map(k => <NutrientLine key={k} nutrientKey={k} total={nutrition.perServing[k]} older={isFilled(food, k)} />)}
                         </ul>
-                        <details className={styles.more}>
-                            <summary>All vitamins and minerals</summary>
-                            <ul className={styles.nutrientList}>
+                        <details className="group border-t border-border pt-1">
+                            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-bold text-primary hover:text-primary-hover [&::-webkit-details-marker]:hidden">
+                                All vitamins and minerals
+                                <Icon name="chevronDown" size={18} className="flex-none transition-transform group-open:rotate-180" />
+                            </summary>
+                            <ul className="flex flex-col gap-3 pt-1 pb-2">
                                 {MORE_NUTRIENTS.map(k => <NutrientLine key={k} nutrientKey={k} total={nutrition.perServing[k]} older={isFilled(food, k)} />)}
                             </ul>
                         </details>
 
                         {nutrition.uncounted.length > 0 && (
-                            <p className={styles.noteWarn} data-testid="uncounted-note">
+                            <p className="rounded-sm bg-warning-soft px-3 py-2 text-[13px] text-foreground wrap-anywhere" data-testid="uncounted-note">
                                 Not counted: {nutrition.uncounted.join(', ')}. Give {nutrition.uncounted.length === 1 ? 'it' : 'them'} an amount and a food to include {nutrition.uncounted.length === 1 ? 'it' : 'them'}.
                             </p>
                         )}
                         {lowerBounds.length > 0 && (
-                            <p className="tiny muted">
+                            <p className={FOOTNOTE}>
                                 ≥ means at least this much: USDA has no value for {lowerBounds.length > 4 ? 'some nutrients' : lowerBounds.join(', ')} in one or more ingredients.
                             </p>
                         )}
                         {olderEntries.length > 0 && (
-                            <p className="tiny muted" data-testid="recipe-older-entries">
+                            <p className={FOOTNOTE} data-testid="recipe-older-entries">
                                 † From USDA&apos;s older entry for {olderEntries.length === 1 ? olderEntries[0].food : 'some ingredients'}, where the newest entry has no value:{' '}
                                 {olderEntries.length === 1
                                     ? olderEntries[0].nutrients.map(nutrientName).join(', ')
@@ -125,28 +142,30 @@ export default function RecipeTotals({ state, nutrition }: { state: EditorState;
                                 <IntentLink href="/methodology#older-entries">Why we do this</IntentLink>
                             </p>
                         )}
-                        <p className="tiny muted">
+                        <p className={FOOTNOTE}>
                             Totals add up the ingredients as listed. Cooking changes water weight and can reduce some vitamins, so treat these as a close guide.
                         </p>
 
                         {servingsInPlan > 0 ? (
-                            <div className={styles.inPlan} data-testid="recipe-in-plan">
-                                <IntentLink href="/plan#foods" className="btn btn-primary-soft btn-block">
-                                    <Icon name="check" size={16} /> In your plan: {fmt(servingsInPlan)} {servingsInPlan === 1 ? 'serving' : 'servings'} · Open plan
-                                </IntentLink>
-                                <div className="row-wrap">
-                                    <button type="button" className="btn btn-secondary btn-sm" onClick={addToPlan}>
+                            <div className="mt-1 flex flex-col gap-2.5" data-testid="recipe-in-plan">
+                                <Button asChild variant="soft" className="h-auto min-h-11 w-full py-2 whitespace-normal">
+                                    <IntentLink href="/plan#foods">
+                                        <Icon name="check" size={16} /> In your plan: {fmt(servingsInPlan)} {servingsInPlan === 1 ? 'serving' : 'servings'} · Open plan
+                                    </IntentLink>
+                                </Button>
+                                <div className="flex flex-wrap gap-2">
+                                    <Button variant="secondary" onClick={addToPlan}>
                                         <Icon name="plus" size={14} /> Add another serving
-                                    </button>
-                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => plannerActions.removeRecipeServing(food.id)}>
+                                    </Button>
+                                    <Button variant="ghost" onClick={() => plannerActions.removeRecipeServing(food.id)}>
                                         Remove one
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                         ) : (
-                            <button type="button" className="btn btn-primary btn-block" onClick={addToPlan}>
+                            <Button className="mt-1 w-full" onClick={addToPlan}>
                                 <Icon name="plus" size={16} /> Add a serving to my plan
-                            </button>
+                            </Button>
                         )}
                     </>
                 )}

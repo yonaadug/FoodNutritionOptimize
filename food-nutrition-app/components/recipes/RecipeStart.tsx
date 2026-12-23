@@ -3,10 +3,16 @@
 import { useId } from 'react';
 import IntentLink from '@/components/ui/IntentLink';
 import PhotoPlusGate from '@/components/billing/PhotoPlusGate';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
 import Icon from '@/components/ui/Icon';
+import { Textarea } from '@/components/ui/textarea';
 import type { AnalyzedRecipe } from '@/lib/recipes/types';
 import { fmt } from '@/lib/food-page';
-import styles from './recipes.module.css';
+import { cn } from '@/lib/utils';
 
 const MAX_TEXT = 20_000;
 
@@ -25,6 +31,11 @@ Instructions
 Mash the bananas, stir in everything else, and fry small pancakes in the butter.`;
 
 const ingredientCount = (n: number) => `${n} ${n === 1 ? 'ingredient' : 'ingredients'}`;
+
+/** A card title: Fraunces, 22px. */
+const CARD_TITLE = 'font-heading text-[22px] leading-tight font-semibold text-foreground';
+/** A <label> around a hidden file input, drawn as a button; the ring shows when the input has keyboard focus. */
+const FILE_BUTTON = 'cursor-pointer has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/45 has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-background';
 
 interface Props {
     error: string | null;
@@ -54,97 +65,103 @@ export default function RecipeStart({ error, errorCode = null, text, onTextChang
 
     return (
         <>
-            <header className={styles.hero}>
-                <h1 className="section-title">What&apos;s in your recipe?</h1>
-                <p className={styles.heroText}>
+            <header className="flex flex-col items-center gap-[18px] text-center">
+                <h1 className="text-5xl leading-[1.05] tracking-[-0.02em] md:text-[4rem]">What&apos;s in your recipe?</h1>
+                <p className="max-w-[35rem] text-lg text-muted-foreground">
                     Paste a recipe or add a photo, and get calories, vitamins and minerals per serving from USDA data.
                     You check the ingredients; the totals follow.
                 </p>
             </header>
 
             {error && (
-                <div className={styles.errorBox} role="alert">
+                <Alert variant="destructive" role="alert">
                     <Icon name="alert" size={18} />
-                    <div>
+                    <AlertDescription className="block text-foreground">
                         {error}
                         {errorCode === 'plus_required' && <> <IntentLink href="/plus">See what Plus adds</IntentLink></>}
-                    </div>
-                </div>
+                    </AlertDescription>
+                </Alert>
             )}
 
-            <div className={styles.startGrid}>
+            <div className="flex flex-col gap-5">
                 <form
-                    className={`panel ${styles.pasteCard}`}
+                    className={cn(cardVariants(), 'gap-4 px-5 sm:px-6')}
                     onSubmit={e => { e.preventDefault(); if (canSubmit) onText(text); }}
                 >
-                    <div className={styles.labelRow}>
-                        <label className="panel-title" htmlFor={textId}>Paste a recipe</label>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setText(EXAMPLE)}>Try an example</button>
+                    <div className="flex items-center justify-between gap-2">
+                        <label className={CARD_TITLE} htmlFor={textId}>Paste a recipe</label>
+                        <Chip variant="soft" onClick={() => setText(EXAMPLE)}>Try an example</Chip>
                     </div>
-                    <textarea
+                    <Textarea
                         id={textId}
-                        className={`input ${styles.textarea}`}
+                        className="min-h-60 resize-y leading-[1.45] field-sizing-fixed"
                         rows={10}
                         maxLength={MAX_TEXT}
                         value={text}
                         onChange={e => setText(e.target.value)}
                         placeholder={'2 cups flour\n1 tsp baking powder\n2 large eggs\n1 cup milk'}
                     />
-                    <button type="submit" className="btn btn-primary btn-lg" disabled={!canSubmit}>
+                    <Button type="submit" size="lg" className="w-full sm:w-auto sm:self-start" disabled={!canSubmit}>
                         Work out the nutrition <Icon name="arrowRight" size={16} />
-                    </button>
+                    </Button>
                 </form>
 
-                <div className={styles.startSide}>
-                    <section className={`panel ${styles.photoCard}`} aria-labelledby="photo-title">
-                        <div className={styles.labelRow}>
-                            <h2 className="panel-title" id="photo-title">Use a photo</h2>
-                            <span className={styles.plusBadge}>Plus</span>
+                <div className="grid gap-5 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                    <section className={cn(cardVariants(), 'items-start gap-3 px-5 sm:px-6')} aria-labelledby="photo-title">
+                        <div className="flex w-full items-center justify-between gap-2">
+                            <h2 className={CARD_TITLE} id="photo-title">Use a photo</h2>
+                            <Badge variant="solid">Plus</Badge>
                         </div>
-                        <p className="small muted">Works best on a recipe card or cookbook page. A photo of a finished plate gives only a rough estimate.</p>
+                        <p className="text-[15px] text-muted-foreground">Works best on a recipe card or cookbook page. A photo of a finished plate gives only a rough estimate.</p>
                         <PhotoPlusGate>
-                            <div className={styles.photoButtons}>
-                                <label className={`btn btn-primary-soft ${styles.fileButton}`}>
+                            <div className="mt-1 flex flex-wrap gap-2.5">
+                                <label className={cn(buttonVariants({ variant: 'soft' }), FILE_BUTTON)}>
                                     Take a photo
                                     <input className="sr-only" type="file" accept="image/*" capture="environment" onChange={onFile} />
                                 </label>
-                                <label className={`btn btn-secondary ${styles.fileButton}`}>
+                                <label className={cn(buttonVariants({ variant: 'secondary' }), FILE_BUTTON)}>
                                     Upload a photo
                                     <input className="sr-only" type="file" accept="image/*" onChange={onFile} />
                                 </label>
                             </div>
-                            <p className="tiny muted">Your photo is checked, then read by our AI provider. We only read recipes and food, and we don&apos;t store it.</p>
+                            <p className="text-[13px] text-subtle-foreground">Your photo is checked, then read by our AI provider. We only read recipes and food, and we don&apos;t store it.</p>
                         </PhotoPlusGate>
                     </section>
 
-                    <section className={`panel ${styles.photoCard}`} aria-labelledby="blank-title">
-                        <h2 className="panel-title" id="blank-title">Start blank</h2>
-                        <p className="small muted">Add ingredients one at a time.</p>
-                        <button type="button" className="btn btn-secondary" onClick={onBlank}>
+                    <section className={cn(cardVariants({ variant: 'soft' }), 'items-start gap-3 px-5 sm:px-6')} aria-labelledby="blank-title">
+                        <h2 className={CARD_TITLE} id="blank-title">Start blank</h2>
+                        <p className="text-[15px] text-muted-foreground">Add ingredients one at a time.</p>
+                        <Button variant="outline" className="mt-auto" onClick={onBlank}>
                             <Icon name="plus" size={16} /> Start blank
-                        </button>
+                        </Button>
                     </section>
                 </div>
             </div>
 
             {recents.length > 0 && (
-                <section className={styles.recents} aria-labelledby="recents-title">
-                    <h2 className="panel-title" id="recents-title">Recent recipes</h2>
-                    <p className="tiny muted">Saved in this browser. When you&apos;re signed in, they&apos;re also kept in your account.</p>
-                    <ul className={styles.recentList}>
+                <section className="flex flex-col gap-3" aria-labelledby="recents-title">
+                    <div className="flex flex-col gap-1">
+                        <h2 className="text-[22px] font-normal text-heading-soft" id="recents-title">Recent recipes</h2>
+                        <p className="text-[13px] text-subtle-foreground">Saved in this browser. When you&apos;re signed in, they&apos;re also kept in your account.</p>
+                    </div>
+                    <ul className="flex flex-col gap-2.5">
                         {recents.map(r => (
-                            <li key={r.id} className={styles.recentItem}>
-                                <button type="button" className={styles.recentOpen} onClick={() => onOpenRecent(r)}>
-                                    <span className={styles.recentTitle}>{r.title}</span>
-                                    <span className="tiny muted">
+                            <li key={r.id} className="flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pr-2 pl-1.5 shadow-card">
+                                <button
+                                    type="button"
+                                    className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/45"
+                                    onClick={() => onOpenRecent(r)}
+                                >
+                                    <span className="truncate font-heading text-lg font-semibold">{r.title}</span>
+                                    <span className="text-[13px] text-subtle-foreground tabular-nums">
                                         {r.perServing.calories === null || r.perServing.calories === undefined
                                             ? ingredientCount(r.ingredients.length)
                                             : `${r.incomplete.includes('calories') ? '≥ ' : ''}${fmt(r.perServing.calories, 0)} kcal per serving · ${ingredientCount(r.ingredients.length)}`}
                                     </span>
                                 </button>
-                                <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove ${r.title} from recent recipes`} onClick={() => onRemoveRecent(r.id)}>
-                                    <Icon name="x" size={15} />
-                                </button>
+                                <Button variant="ghost" size="icon" aria-label={`Remove ${r.title} from recent recipes`} onClick={() => onRemoveRecent(r.id)}>
+                                    <Icon name="x" size={16} />
+                                </Button>
                             </li>
                         ))}
                     </ul>

@@ -24,7 +24,8 @@ describe('Plus features are gated', () => {
     });
 
     it('the recipe photo panel is behind the Plus photo gate', () => {
-        assert.match(read('components/recipes/RecipeStart.tsx'), /<PhotoPlusGate>\s*<div className=\{styles\.photoButtons\}>/);
+        // The gate's first child is the row of photo buttons (both file inputs).
+        assert.match(read('components/recipes/RecipeStart.tsx'), /<PhotoPlusGate>\s*<div className="[^"]*">\s*<label[^>]*>\s*Take a photo\s*<input [^>]*type="file"[\s\S]*?Upload a photo\s*<input [^>]*type="file"[\s\S]*?<\/div>[\s\S]*?<\/PhotoPlusGate>/);
     });
 });
 

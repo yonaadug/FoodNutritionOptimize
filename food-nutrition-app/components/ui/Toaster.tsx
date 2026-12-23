@@ -1,11 +1,18 @@
 'use client';
 
 import Icon from '@/components/ui/Icon';
-import { dismissToast, useToasts } from '@/hooks/useToasts';
+import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import { dismissToast, dismissToastsNotOn, useToasts } from '@/hooks/useToasts';
 
-/** Confirmation toasts, announced to screen readers through a polite live region. */
+/**
+ * Confirmation toasts, announced to screen readers through a polite live region. A toast
+ * belongs to the page it was shown on: changing page dismisses it.
+ */
 export default function Toaster() {
     const toasts = useToasts();
+    const pathname = usePathname();
+    useEffect(() => { if (pathname) dismissToastsNotOn(pathname); }, [pathname]);
     return (
         <div className="toaster" role="status" aria-live="polite" aria-relevant="additions text">
             {toasts.map(t => (

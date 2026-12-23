@@ -13,7 +13,7 @@ export default function Toaster() {
                     <span className="toast-icon"><Icon name={t.tone === 'info' ? 'info' : 'check'} size={16} strokeWidth={2.6} /></span>
                     <span className="toast-msg">{t.message}</span>
                     {t.action && (
-                        <button type="button" className="btn btn-sm toast-action"
+                        <button type="button" className="toast-action"
                             onClick={() => { t.action!.onClick(); dismissToast(t.id); }}>
                             {t.action.label}
                         </button>

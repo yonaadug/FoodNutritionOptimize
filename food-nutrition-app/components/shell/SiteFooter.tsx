@@ -1,7 +1,10 @@
 import IntentLink from '@/components/ui/IntentLink';
 import { getDbInfo, getMeta } from '@/lib/db';
 import { LEGAL_DRAFT, LEGAL_PATHS } from '@/lib/legal';
-import styles from './SiteFooter.module.css';
+
+const LINK = 'text-muted-foreground underline decoration-1 underline-offset-2 hover:text-primary';
+/** Phones: a two-column grid, with targets tall enough to tap. */
+const LEGAL_LINK = `${LINK} inline-block py-2.5 md:py-0`;
 
 interface MetaInfo { foodCount: number; release: string | null; downloadPage: string | null }
 
@@ -41,24 +44,28 @@ function readMeta(): MetaInfo | null {
 export default function SiteFooter() {
     const info = readMeta();
     return (
-        <footer className="container site-footer small muted">
-            <p>
-                {info?.foodCount ? `${info.foodCount.toLocaleString('en-US')} foods · ` : ''}
-                Nutrition data from{' '}
-                <a href={info?.downloadPage ?? 'https://fdc.nal.usda.gov/'} target="_blank" rel="noreferrer">USDA FoodData Central</a>
-                {info?.release ? `, ${info.release}` : ''} (public domain).{' '}
-                <IntentLink href="/methodology">How we source and match our data</IntentLink>.
-            </p>
-            <p>Nutrition values and plans are estimates for general information, not medical advice.</p>
-            {/* Washington's My Health My Data Act wants the health data policy linked from the homepage. This footer is on every page. */}
-            <nav aria-label="Legal">
-                <ul className={styles.legal}>
-                    <li><IntentLink href={LEGAL_PATHS.privacy}>Privacy Policy</IntentLink></li>
-                    <li><IntentLink href={LEGAL_PATHS.healthData}>Consumer Health Data Privacy Policy</IntentLink></li>
-                    <li><IntentLink href={LEGAL_PATHS.terms}>Terms of Use</IntentLink></li>
-                    {LEGAL_DRAFT && <li className={styles.draft}>Drafts, under legal review</li>}
-                </ul>
-            </nav>
+        <footer className="site-footer mx-auto mt-16 w-full max-w-(--page-default) px-4 md:px-6">
+            <div className="flex flex-col gap-5 border-t border-border pt-10 pb-14 text-sm leading-relaxed text-subtle-foreground md:flex-row md:items-start md:justify-between md:gap-10">
+                <div className="flex max-w-[34rem] flex-col gap-1.5">
+                    <p>
+                        {info?.foodCount ? `${info.foodCount.toLocaleString('en-US')} foods · ` : ''}
+                        Nutrition data from{' '}
+                        <a className={LINK} href={info?.downloadPage ?? 'https://fdc.nal.usda.gov/'} target="_blank" rel="noreferrer">USDA FoodData Central</a>
+                        {info?.release ? `, ${info.release}` : ''} (public domain).{' '}
+                        <IntentLink className={LINK} href="/methodology">How we source and match our data</IntentLink>.
+                    </p>
+                    <p>Nutrition values and plans are estimates for general information, not medical advice.</p>
+                </div>
+                {/* Washington's My Health My Data Act wants the health data policy linked from the homepage. This footer is on every page. */}
+                <nav aria-label="Legal" className="md:max-w-[22rem]">
+                    <ul className="grid grid-cols-2 gap-x-4 md:flex md:flex-wrap md:justify-end md:gap-x-5 md:gap-y-1">
+                        <li><IntentLink className={LEGAL_LINK} href={LEGAL_PATHS.privacy}>Privacy Policy</IntentLink></li>
+                        <li><IntentLink className={LEGAL_LINK} href={LEGAL_PATHS.healthData}>Consumer Health Data Privacy Policy</IntentLink></li>
+                        <li><IntentLink className={LEGAL_LINK} href={LEGAL_PATHS.terms}>Terms of Use</IntentLink></li>
+                        {LEGAL_DRAFT && <li className="py-2.5 md:py-0">Drafts, under legal review</li>}
+                    </ul>
+                </nav>
+            </div>
         </footer>
     );
 }

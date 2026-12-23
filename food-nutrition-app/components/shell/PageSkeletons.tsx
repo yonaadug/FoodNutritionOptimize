@@ -2,76 +2,95 @@ import type { SkeletonKind } from '@/lib/navigation-ux';
 
 /**
  * Loading skeletons for the pages that read the database, shown by NavigationEffects
- * over the old page when the next one takes a moment to arrive. Each uses the real
- * page's layout classes, so the page arrives in the same place. No spinners; the shimmer
- * stops for anyone who prefers reduced motion.
+ * over the old page when the next one takes a moment to arrive. Each is shaped like the
+ * Vine-theme page it stands in for (the column widths of PageContainer, the hero, the
+ * cards), so the page arrives where the skeleton was. No spinners; the shimmer stops for
+ * anyone who prefers reduced motion. Styles: .sk, .sk-surface, .sk-soft in globals.css.
  *
  * These are only ever drawn in the browser, during a client-side page change: the server's
  * HTML for every page is the full page, so search engines and visitors without JavaScript
  * get the content itself (a loading.tsx would put a skeleton there instead).
  */
-const Bar = ({ className = 'sk-line', width, height, style }: { className?: string; width?: number | string; height?: number; style?: React.CSSProperties }) => (
-    <div className={`skeleton ${className}`} style={{ width, height, ...style }} />
+const Bar = ({ w, h = 14, className = '' }: { w: number | string; h?: number; className?: string }) => (
+    <span className={`sk ${className}`} style={{ width: w, height: h }} />
 );
 
 function Breadcrumb({ levels }: { levels: number }) {
     return (
-        <div className="sk-row" style={{ minHeight: 20 }}>
-            {Array.from({ length: levels }, (_, i) => <Bar key={i} width={i === levels - 1 ? 120 : 56} />)}
+        <div className="flex min-h-5 flex-wrap items-center gap-2">
+            {Array.from({ length: levels }, (_, i) => <Bar key={i} w={i === levels - 1 ? 110 : 56} h={13} />)}
+        </div>
+    );
+}
+
+function Title({ w, sub }: { w: string; sub?: string }) {
+    return (
+        <div className="flex flex-col gap-3">
+            <Bar w={w} h={44} className="rounded-xl" />
+            {sub && <Bar w={sub} h={20} />}
+        </div>
+    );
+}
+
+function Home() {
+    return (
+        <div className="page-reading flex flex-col gap-14 pt-16 pb-16 md:pt-24">
+            <div className="flex flex-col items-center gap-4">
+                <Bar w={240} h={14} />
+                <Bar w="min(520px, 88%)" h={56} className="rounded-2xl" />
+                <Bar w="min(560px, 92%)" h={18} />
+                <Bar w="min(420px, 70%)" h={18} />
+                <div className="mt-3 flex w-full gap-2.5">
+                    <span className="sk-surface h-14 flex-1 rounded-full" />
+                    <span className="sk h-14 w-28" />
+                </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {Array.from({ length: 3 }, (_, i) => <span key={i} className="sk-soft h-28" />)}
+            </div>
         </div>
     );
 }
 
 function FoodPage() {
     return (
-        <div className="container food-page">
+        <div className="page-reading flex flex-col gap-7 pt-10 pb-16 md:pt-14">
             <Breadcrumb levels={3} />
-            <div className="food-head">
-                <Bar className="sk-title" width="min(560px, 80%)" />
-                <Bar width="min(320px, 55%)" height={18} />
-                <div className="sk-row"><Bar width={70} height={18} /></div>
+            <Title w="min(360px, 75%)" sub="min(300px, 60%)" />
+            <div className="flex flex-wrap items-end gap-3.5">
+                <span className="sk-surface h-11 w-56 rounded-md" />
+                <span className="sk-surface h-11 w-36 rounded-md" />
+                <Bar w={120} h={26} className="ml-auto" />
             </div>
-            <div className="food-actions-wrap">
-                <div className="sk-row">
-                    <Bar className="sk-pill" width={150} />
-                    <Bar className="sk-pill" width={170} />
-                    <Bar className="sk-pill" width={110} />
-                    <Bar className="sk-pill" width={96} />
-                </div>
-                <Bar width="min(560px, 90%)" height={12} />
+            <div className="sk-surface flex flex-col gap-5 p-6">
+                <div className="flex items-baseline justify-between gap-3"><Bar w={180} h={24} /><Bar w={90} h={36} className="rounded-xl" /></div>
+                {Array.from({ length: 6 }, (_, i) => (
+                    <div key={i} className="grid grid-cols-[minmax(90px,160px)_minmax(0,1fr)_56px] items-center gap-3.5">
+                        <Bar w="80%" h={14} />
+                        <Bar w="100%" h={10} />
+                        <Bar w="100%" h={14} />
+                    </div>
+                ))}
             </div>
-            <div className="food-layout">
-                <div className="food-label-col">
-                    <Bar width={90} height={14} />
-                    <Bar className="sk-pill" width="100%" />
-                    <Bar className="sk-panel" width="100%" height={620} />
-                </div>
-                <div className="food-data-col">
-                    <div className="sk-row"><Bar width={56} /><Bar className="sk-chip" /><Bar className="sk-chip" /><Bar className="sk-chip" /></div>
-                    <Bar className="sk-panel" width="100%" height={900} />
-                </div>
-            </div>
+            <span className="sk-soft h-36" />
         </div>
     );
 }
 
 function FoodList() {
     return (
-        <div className="container food-page">
+        <div className="page-reading flex flex-col gap-6 pt-10 pb-16 md:pt-14">
             <Breadcrumb levels={3} />
-            <div className="food-head">
-                <Bar className="sk-title" width="min(480px, 75%)" />
-                <Bar width="min(520px, 85%)" />
-            </div>
-            <div className="panel">
-                {Array.from({ length: 8 }, (_, i) => (
-                    <div className="sk-result" key={i}>
-                        <div>
-                            <Bar width={`${55 + ((i * 17) % 30)}%`} height={15} />
-                            <div className="sk-row"><Bar className="sk-chip" /><Bar width={60} height={18} /></div>
-                            <Bar width="45%" />
+            <Title w="min(440px, 80%)" sub="min(520px, 90%)" />
+            <div className="flex flex-col gap-3.5">
+                {Array.from({ length: 6 }, (_, i) => (
+                    <div key={i} className="sk-surface flex items-center justify-between gap-4 px-6 py-5">
+                        <div className="flex flex-1 flex-col gap-2.5">
+                            <Bar w={`${50 + ((i * 17) % 30)}%`} h={18} />
+                            <div className="flex gap-2"><Bar w={110} h={22} /><Bar w={90} h={22} /></div>
+                            <Bar w="55%" h={13} />
                         </div>
-                        <Bar width={72} height={22} />
+                        <Bar w={64} h={30} className="rounded-xl" />
                     </div>
                 ))}
             </div>
@@ -81,33 +100,11 @@ function FoodList() {
 
 function LinkIndex() {
     return (
-        <div className="container food-page">
+        <div className="page-default flex flex-col gap-6 pt-10 pb-16 md:pt-14">
             <Breadcrumb levels={2} />
-            <div className="food-head">
-                <Bar className="sk-title" width="min(460px, 75%)" />
-            </div>
-            <div className="category-list">
-                {Array.from({ length: 18 }, (_, i) => <Bar key={i} className="sk-list-item" />)}
-            </div>
-        </div>
-    );
-}
-
-function Home() {
-    return (
-        <div className="container explore">
-            <div className="explore-hero" style={{ width: '100%' }}>
-                <Bar className="sk-title sk-center" width="min(520px, 85%)" />
-                <Bar className="sk-center" width="min(600px, 90%)" style={{ marginTop: 14 }} />
-            </div>
-            <Bar className="sk-search" />
-            <div className="explore-browse">
-                <div>
-                    <Bar width={150} height={18} style={{ marginBottom: 12 }} />
-                    <div className="food-grid">
-                        {Array.from({ length: 12 }, (_, i) => <Bar key={i} className="sk-card" width="100%" />)}
-                    </div>
-                </div>
+            <Title w="min(420px, 75%)" />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 18 }, (_, i) => <span key={i} className="sk-surface h-12 rounded-lg" />)}
             </div>
         </div>
     );
@@ -115,13 +112,10 @@ function Home() {
 
 function Account() {
     return (
-        <div className="container food-page">
-            <div className="food-head" style={{ marginTop: 0 }}>
-                <Bar className="sk-title" width="min(320px, 70%)" />
-                <Bar width="min(480px, 85%)" />
-            </div>
-            <Bar className="sk-panel" width="100%" height={260} />
-            <Bar className="sk-panel" width="100%" height={180} />
+        <div className="page-reading flex flex-col gap-6 pt-10 pb-16 md:pt-14">
+            <Title w="min(300px, 70%)" sub="min(460px, 85%)" />
+            <span className="sk-surface h-64" />
+            <span className="sk-surface h-44" />
         </div>
     );
 }

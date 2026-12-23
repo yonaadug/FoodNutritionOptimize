@@ -2,6 +2,25 @@
 
 Decisions the owner made, newest first. Agents and docs follow these; change them here first.
 
+## 2026-12-23
+
+**One paid tier, and a pricing page** ([STRIPE_PLAN.md](STRIPE_PLAN.md) "Limits")
+- **One paid tier, Plus: $5.99/month or $39.99/year.** The 14-day no-card trial has everything in Plus except AI reads. AI recipe reading (photos, and pasted recipes the built-in reader is unsure of) is Plus only.
+- **`/pricing`** shows Free and Plus side by side with a monthly/yearly switch (the yearly saving is computed from the prices: $31.89, 44%, rounded down), a Free / trial / Plus table, a short FAQ and the right button for the visitor (start the trial; Get Plus; or Manage subscription with this month's and today's AI reads). It's in the header nav: Foods · Plan · Recipes · Pricing.
+- **`/plus` is a permanent (308) redirect to `/pricing`.** `/plus/welcome` stays (Stripe Checkout returns there); Checkout's cancel page is now `/pricing`.
+
+**Hard caps on AI reads** (all per account, enforced on the server before any AI or photo-check call)
+- **100 AI reads a UTC month** (up from 50) **and 20 a UTC day.** Yearly subscribers get the same monthly cap.
+- **At most 3 AI reads a minute**, counted in the shared store (`RL#ai-burst#<hash>`), so it holds across Lambda instances.
+- **At most 20 photo checks (Amazon Rekognition) a UTC day**, refused photos included. A refused photo still gives its AI read back, so this is what bounds repeated refused uploads.
+- At a cap, a photo gets a friendly 403 `ai_quota` (month) or 429 `ai_quota_daily` / `ai_burst` / `photo_checks_daily` with the reset time; an unsure pasted recipe gets the built-in read with an `aiNote` saying why. The per-IP limits, the daily AI budget and the kill switch stay as backstops.
+
+**Owner email for heavy use** (choices made while carrying out the owner's request; change them here)
+- The **recommended level** is 50 AI reads a UTC month or 10 a UTC day. Past it, the owner gets **one email per account per month** (monthly level) **and per day** (daily level): "Heavy AI use on NutritionDictionary", with the account's email address, plan, the month's and the day's counts and the time (UTC). Nothing is blocked.
+- It goes through the same SNS topic as new-account notices, renamed "NutritionDictionary account notices" in place (same topic and subscription). A marker item (`USAGE#notice#heavy-month#<yyyy-mm>`, `USAGE#notice#heavy-day#<yyyy-mm-dd>`, written "if not exists") makes concurrent reads send one email. A failed or slow notice (2 s limit) never blocks or fails the read, and the address never goes to the logs.
+- The privacy page says so (version 2026-12-23-draft).
+- **Converse output cap 3,840 tokens, not 2,048.** Measured against the benchmark's token counts, the largest recipe the schema allows (60 ingredients, five warnings) needs about 3,400 output tokens; 2,048 would cut it off near 35 ingredients. 3,840 is the smallest multiple of 256 with 10% to spare (`lib/ai/output-budget.test.ts`).
+
 ## 2026-11-25
 
 **New-account emails to the owner**
@@ -14,10 +33,10 @@ Decisions the owner made, newest first. Agents and docs follow these; change the
 **AI is paid Plus only** ([STRIPE_PLAN.md](STRIPE_PLAN.md) "Limits")
 - Every feature that calls Bedrock needs an **active, paid Plus subscription**. Today that's reading a recipe photo, and reading a pasted recipe the built-in reader is unsure of. Signed-out visitors, free accounts and trial accounts never reach Bedrock.
 - **The 14-day trial keeps the other Plus features** (the week planner, the whole-plan contaminant check, all saved plans) **but has no AI reads.** This replaces "capped AI" in the trial below.
-- **Plus gets 50 AI reads a month** (UTC months), photos and unsure pasted text together. It's a cost cap; the per-IP limits, the daily AI budget and the kill switch stay as backstops.
+- **Plus gets 50 AI reads a month** (UTC months), photos and unsure pasted text together. *(Since 2026-12-23: 100 a month and 20 a day; see above.)* It's a cost cap; the per-IP limits, the daily AI budget and the kill switch stay as backstops.
 - **Pasted text stays free for everyone.** The built-in reader always runs. When it's unsure, Plus gets an AI read; everyone else gets the built-in read with a note that it may be incomplete and that Plus can read it with AI. Nothing the browser sends can choose the AI path.
 - **Paid means Stripe says `active`, right now.** The plan comes only from the entitlement record, which only the signature-verified Stripe webhook writes. AI stops at once on `past_due` (even inside Plus's 3-day card-retry grace, which still keeps the other Plus features), `unpaid`, `canceled`, `incomplete`, `incomplete_expired`, `paused` and Stripe-side `trialing` (nothing paid yet). It also stops past a cancel date, more than 2 days after the end of the last period Stripe reported (a missed renewal webhook fails closed), and for a subscription made in the other Stripe mode (a test-mode subscription on a live site). Cancelling at the period end keeps AI until that date, since it's paid for.
-- **Checks happen before any cost.** A photo from someone without paid Plus is refused (401 `sign_in_required`, or 403 `plus_required` naming Plus and linking to `/plus`) before its bytes are read. A sure pasted recipe never looks up an account.
+- **Checks happen before any cost.** A photo from someone without paid Plus is refused (401 `sign_in_required`, or 403 `plus_required` naming Plus and linking to `/plus`, now `/pricing`) before its bytes are read. A sure pasted recipe never looks up an account.
 - Uploaded images must be recipes or food. Nudity, sexual and other unexpected content is rejected, and text inside images or pastes is treated as data, never as instructions (the image-safety work in `lib/ai`).
 
 **Privacy, abuse and cost** (choices made while carrying out the owner's request; change them here)

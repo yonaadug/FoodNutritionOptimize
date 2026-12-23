@@ -5,6 +5,7 @@ import { TABLE_SCROLL } from '@/components/legal/prose';
 import {
     BROWSER_STORAGE, COOKIES, EU_UK_REPRESENTATIVE, LEGAL_PATHS, MINIMUM_AGE, OWNER_LEGAL_NAME, OWNER_POSTAL_ADDRESS, RETENTION,
 } from '@/lib/legal';
+import { AI_READ_RECOMMENDED } from '@/lib/billing/entitlements';
 
 export const metadata: Metadata = {
     title: 'Privacy Policy',
@@ -120,6 +121,10 @@ export default function PrivacyPage() {
                 card number. Stripe tells us your customer ID, which plan you have, whether it&apos;s active or in a trial, and when it renews or ends.
                 Stripe keeps payment records as financial and tax law requires.
             </p>
+            <p>
+                To run Plus&apos;s limits we count your AI recipe reads for each month and each day, and the photos we check each day (counts only,
+                not the photos or recipes). The counts are in your data export and go when you delete your account; old daily counts expire on their own.
+            </p>
             <LawyerNote>
                 <ul>
                     <li>Plus is being built in parallel. Check this section against the billing code before launch (which Stripe fields are stored, and whether billing country or email is kept).</li>
@@ -138,6 +143,12 @@ export default function PrivacyPage() {
                 <li>To run the features you ask for: food lookup, contaminant meters, the planner and the recipe reader.</li>
                 <li>To keep your account: signing you in, and showing your foods, recipes and plans on any device.</li>
                 <li>To tell the person who runs the site that a new account was created: an email with your address, how you signed up and when, sent once when you create the account.</li>
+                <li>
+                    To tell the person who runs the site when a Plus account uses AI recipe reading heavily (more than {AI_READ_RECOMMENDED.month} AI
+                    reads in a month, or more than {AI_READ_RECOMMENDED.day} in a day): an email with your address, your plan, how many AI reads
+                    you&apos;ve used this month and today, and the time. It&apos;s sent at most once a month and once a day, so we can spot misuse and
+                    keep AI affordable. It doesn&apos;t limit or change your account.
+                </li>
                 <li>To run Plus, if you subscribe: checking your plan and limits, and letting you manage it.</li>
                 <li>To send the emails you ask for, such as sign-in links. We don&apos;t send marketing email.</li>
                 <li>To keep the site secure and working: rate limits, error logs and preventing abuse.</li>
@@ -193,8 +204,8 @@ export default function PrivacyPage() {
                         </tr>
                         <tr>
                             <th scope="row">AWS: Amazon SNS</th>
-                            <td>Emails the person who runs the site when a new account is created</td>
-                            <td>Your email address, how you signed up and when</td>
+                            <td>Emails the person who runs the site when a new account is created, and when a Plus account uses AI heavily</td>
+                            <td>Your email address, how you signed up and when; for heavy AI use, your plan and your AI read counts</td>
                         </tr>
                         <tr>
                             <th scope="row">AWS: Amazon Bedrock</th>

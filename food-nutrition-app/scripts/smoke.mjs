@@ -5,7 +5,7 @@
 //   node scripts/smoke.mjs [baseUrl] [--wait <seconds>]
 //   npm run smoke -- http://127.0.0.1:9000 --wait 60
 //
-// Checks: GET / (search home), /plan (planner), /food/<id> (redirect, SEO tags,
+// Checks: GET / (search home), /plan (planner), /pricing (and /plus's redirect), /food/<id> (redirect, SEO tags,
 // 404), nutrient and category lists, sitemap and robots, GET /api/meta (DB
 // loaded), GET /api/search?q=salmon, POST /api/optimize with a few searched
 // foods. Exits non-zero on failure.
@@ -72,6 +72,20 @@ await waitForServer();
     const { res, text } = await request('/plan');
     if (res.status !== 200 || !/<html/i.test(text)) fail('GET /plan', `status ${res.status}`);
     pass('GET /plan', `${res.status}, ${text.length} bytes of HTML`);
+}
+
+{
+    // Pricing, and the old /plus address, which is a permanent redirect to it (Checkout still returns to /plus/welcome).
+    const { res, text } = await request('/pricing');
+    if (res.status !== 200 || !/What&#x27;s included|What's included/.test(text) || !/Billing period/.test(text)) fail('GET /pricing', `status ${res.status}, plans or comparison missing`);
+    pass('GET /pricing', 'plans and comparison rendered');
+    const old = await fetch(`${base}/plus`, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+    const to = old.headers.get('location') ?? '';
+    if (old.status !== 308 || new URL(to, base).pathname !== '/pricing') fail('GET /plus', `expected a 308 to /pricing, got ${old.status} ${to}`);
+    pass('GET /plus', '308 to /pricing');
+    const welcome = await request('/plus/welcome');
+    if (welcome.res.status !== 200) fail('GET /plus/welcome', `status ${welcome.res.status}`);
+    pass('GET /plus/welcome', '200');
 }
 
 {

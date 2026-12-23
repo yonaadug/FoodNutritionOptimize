@@ -130,7 +130,7 @@ import PageContainer from '@/components/shell/PageContainer';
 
 | `width` | Max | For |
 |---|---|---|
-| `reading` (default) | 760px | home, a food, a nutrient, category lists, legal, methodology, account, sign-in, Plus |
+| `reading` (default) | 760px | home, a food, a nutrient, category lists, legal, methodology, account, sign-in, pricing |
 | `default` | 1120px | the header's width; grids that need room (all categories, all nutrients) |
 | `wide` | 1280px | the day planner and the week planner |
 
@@ -173,7 +173,7 @@ Each file's top comment says when to use it.
 | `DropdownMenu`, `Popover`, `Tooltip` | Pass `modal={false}` to a `DropdownMenu` that shouldn't lock the page's scroll. Each `Tooltip` brings its own provider. A tooltip is never the only place information lives (touch can't hover). |
 | `Separator`, `Skeleton`, `ScrollArea` | As shadcn. |
 | `EmptyState` | Empty lists: icon, title, description, action; `headingLevel` keeps the outline right. |
-| `UpgradeCard` | The Plus offer where a Plus feature would be; presentational, with an `action` slot for `PlusActions` and friends. `variant="compact"` is the small dashed panel that sits inside another card (no eyebrow; its title is a bold line, not a heading, unless `headingLevel`; `icon` before it). |
+| `UpgradeCard` | The Plus offer where a Plus feature would be; presentational, with an `action` slot for the Plus buttons (`ManageSubscriptionButton`, a Get Plus button). `variant="compact"` is the small dashed panel that sits inside another card (no eyebrow; its title is a bold line, not a heading, unless `headingLevel`; `icon` before it). |
 | `Icon` | The site's own small icon set. `lucide-react` icons are also available. Icons next to text are `aria-hidden` (both are by default). |
 
 Need a variant that isn't here? Don't fork the component in your page: compose it
@@ -307,7 +307,7 @@ Four agents restyle pages in parallel. Each owns the paths below and edits nothi
 | **Foods**: home, search, food, category, nutrient pages | `app/page.tsx`, `app/food/**` (including `app/food/[id]/not-found.tsx`), `app/nutrients/**`, `components/explore/**`, `components/food/**`, `components/foods/FoodRow.tsx`, `components/foods/FoodGroupRow.tsx`, `components/foods/TypePicker.tsx`, `components/ComparisonView.tsx`, `components/NutritionLabel.tsx`, `components/contaminants/**`, `hooks/useFoodSearch.ts`, `hooks/useTopFoods.ts` |
 | **Planner**: the day planner and the week planner | `app/plan/**`, `components/plan/**`, `components/week/**`, `components/goals/**`, `components/planner/**`, `components/foods/FoodFinder.tsx`, `components/foods/YourFoods.tsx`, `components/NutrientBreakdown.tsx`, `components/shell/Shell.tsx` (the planner's welcome, stepper and action bar, despite its folder), `hooks/usePlan.ts`, `hooks/usePlannerState.ts`, `hooks/useStep.ts` |
 | **Recipes** | `app/recipes/**`, `components/recipes/**`, `components/billing/PhotoPlusGate.tsx` |
-| **Account and the rest**: account, Plus, sign-in, legal, methodology, error pages | `app/account/**`, `app/plus/**`, `app/privacy/**`, `app/terms/**`, `app/health-data-privacy/**`, `app/methodology/**`, `app/error.tsx`, `app/not-found.tsx`, `components/account/**` except `AccountMenu.tsx` and `SignedInMenu.tsx`, `components/billing/**` except `PhotoPlusGate.tsx`, `components/legal/**` |
+| **Account and the rest**: account, Plus, sign-in, legal, methodology, error pages | `app/account/**`, `app/pricing/**`, `app/plus/**`, `app/privacy/**`, `app/terms/**`, `app/health-data-privacy/**`, `app/methodology/**`, `app/error.tsx`, `app/not-found.tsx`, `components/account/**` except `AccountMenu.tsx` and `SignedInMenu.tsx`, `components/billing/**` except `PhotoPlusGate.tsx`, `components/legal/**` |
 
 A component another agent's page also renders (`TypePicker` in the planner, `ComparisonView`
 in the planner, `NutritionLabel` in recipes, `PlusGate` in the planners, `FoodLink`

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import AccountFrame from '@/components/account/AccountFrame';
-import ConsentGate from '@/components/account/ConsentGate';
+import { AccountHeading, FORM_CARD } from '@/components/account/parts';
+import ConsentGate, { TakingYouBack } from '@/components/account/ConsentGate';
 import FinishSignIn from '@/components/account/FinishSignIn';
-import styles from '@/components/account/account.module.css';
 import { safeNextPath, signInPath } from '@/lib/auth/next-path';
 import { getPageUser } from '@/lib/auth/pages';
 import { getPageConsent } from '@/lib/consent-pages';
@@ -29,10 +29,10 @@ export default async function FinishSignInPage({ searchParams }: { searchParams:
     if (consent.status !== 'current') {
         return (
             <AccountFrame narrow>
-                <section className="panel" aria-labelledby="done-title">
-                    <h1 id="done-title" className={styles.heading}>
+                <section className={FORM_CARD} aria-labelledby="done-title">
+                    <AccountHeading id="done-title" inCard>
                         {consent.pending ? 'You’re signed in' : consent.status === 'outdated' ? 'Our policies have changed' : 'One more step'}
-                    </h1>
+                    </AccountHeading>
                     <ConsentGate user={user} next={next} pending={consent.pending} status={consent.status} changed={consent.changed} />
                 </section>
             </AccountFrame>
@@ -41,9 +41,9 @@ export default async function FinishSignInPage({ searchParams }: { searchParams:
 
     return (
         <AccountFrame narrow>
-            <section className="panel" aria-labelledby="done-title">
-                <h1 id="done-title" className={styles.heading}>You&apos;re signed in</h1>
-                <p className={styles.lede} role="status"><span className="spinner" /> Taking you back…</p>
+            <section className={FORM_CARD} aria-labelledby="done-title">
+                <AccountHeading id="done-title" inCard>You&apos;re signed in</AccountHeading>
+                <TakingYouBack />
                 <FinishSignIn user={user} next={next} />
             </section>
         </AccountFrame>

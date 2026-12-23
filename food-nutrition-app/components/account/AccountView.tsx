@@ -1,13 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import PlanSection from '@/components/billing/PlanSection';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Icon from '@/components/ui/Icon';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { apiFetch, clearCurrentUser, primeCurrentUser, refreshCurrentUser, signOut, type CurrentUser } from '@/lib/auth/client';
 import { signInPath } from '@/lib/auth/next-path';
+import { cn } from '@/lib/utils';
+import { ACCOUNT_CARD, AccountHeading, AccountNote } from './parts';
 import { userInitial } from './AccountMenu';
 import HistoryView from './HistoryView';
-import styles from './account.module.css';
 
 const longDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
@@ -31,7 +37,6 @@ export default function AccountView({ user: initialUser }: { user: CurrentUser }
     const [saving, setSaving] = useState(false);
     const [status, setStatus] = useState('');
     const [signingOut, setSigningOut] = useState(false);
-    const dialog = useRef<HTMLDialogElement>(null);
 
     const saveName = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -66,70 +71,75 @@ export default function AccountView({ user: initialUser }: { user: CurrentUser }
     return (
         <>
             <PrimeUser user={initialUser} />
-            <div>
-                <h1 className={styles.heading}>Your account</h1>
-                <p className={styles.lede}>Your details, and the foods, recipes and plans you&apos;ve looked at.</p>
-            </div>
+            <AccountHeading lede={<>Your details, and the foods, recipes and plans you&apos;ve looked at.</>}>Your account</AccountHeading>
 
-            <section className="panel" aria-labelledby="profile-title">
+            <section className={ACCOUNT_CARD} aria-labelledby="profile-title">
                 <h2 id="profile-title" className="sr-only">Profile</h2>
-                <div className={styles.profile}>
-                    <span className={styles.bigAvatar} aria-hidden="true">{userInitial(user)}</span>
-                    <div className={styles.profileText}>
-                        {user.displayName && <p className={styles.profileName}>{user.displayName}</p>}
-                        <p className={styles.profileEmail} data-testid="account-email">{user.email}</p>
-                        <p className={styles.profileMeta}>Member since {longDate(user.createdAt)}</p>
+                <div className="flex items-center gap-4">
+                    <span className="grid size-14 flex-none place-items-center rounded-full bg-primary-soft font-heading text-2xl font-semibold text-primary-soft-foreground" aria-hidden="true">
+                        {userInitial(user)}
+                    </span>
+                    <div className="min-w-0">
+                        {user.displayName && <p className="font-heading text-[1.375rem] leading-tight font-semibold [overflow-wrap:anywhere]">{user.displayName}</p>}
+                        <p className="text-muted-foreground [overflow-wrap:anywhere]" data-testid="account-email">{user.email}</p>
+                        <p className="text-[13px] text-subtle-foreground">Member since {longDate(user.createdAt)}</p>
                     </div>
                 </div>
-                <form className={styles.nameForm} onSubmit={saveName}>
-                    <div className={`field ${styles.nameField}`}>
-                        <label className="field-label" htmlFor="display-name">Display name (optional)</label>
-                        <input id="display-name" className="input" value={name} maxLength={60} autoComplete="name" onChange={e => setName(e.target.value)} />
+                <form className="flex flex-wrap items-end gap-3" onSubmit={saveName}>
+                    <div className="flex flex-[1_1_220px] flex-col gap-1.5">
+                        <Label htmlFor="display-name">Display name (optional)</Label>
+                        <Input id="display-name" value={name} maxLength={60} autoComplete="name" onChange={e => setName(e.target.value)} />
                     </div>
-                    <button type="submit" className="btn btn-secondary" disabled={saving || name.trim() === user.displayName}>
+                    <Button type="submit" variant="outline" disabled={saving || name.trim() === user.displayName}>
                         {saving ? 'Saving…' : 'Save'}
-                    </button>
+                    </Button>
                 </form>
-                <div className={styles.actions}>
-                    <a className="btn btn-secondary" href="/api/account/export" download="nutrition-dictionary-account.json">Export my data</a>
-                    <button type="button" className="btn btn-ghost" onClick={doSignOut} disabled={signingOut}>
-                        {signingOut ? 'Signing out…' : 'Sign out'}
-                    </button>
+                <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap gap-3">
+                        <Button asChild variant="outline">
+                            <a href="/api/account/export" download="nutrition-dictionary-account.json">Export my data</a>
+                        </Button>
+                        <Button type="button" variant="ghost" onClick={doSignOut} disabled={signingOut}>
+                            {signingOut ? 'Signing out…' : 'Sign out'}
+                        </Button>
+                    </div>
+                    <AccountNote>Signing out also clears your foods, recipes and plan from this browser. Anything saved to your account stays there.</AccountNote>
+                    <p className="text-sm text-muted-foreground empty:hidden" role="status">{status}</p>
                 </div>
-                <p className={styles.note}>Signing out also clears your foods, recipes and plan from this browser. Anything saved to your account stays there.</p>
-                <p className={styles.status} role="status">{status}</p>
             </section>
 
             <PlanSection initial={initialUser.plan} />
 
             <HistoryView />
 
-            <section className={`panel ${styles.danger}`} aria-labelledby="delete-title">
-                <h2 id="delete-title" className={styles.sectionTitle}>Delete account</h2>
-                <p className={styles.dangerText}>
+            <section className={cn(ACCOUNT_CARD, 'gap-3 border-danger/40')} aria-labelledby="delete-title">
+                <h2 id="delete-title" className="text-[1.375rem]">Delete account</h2>
+                <p className="text-[15px] text-muted-foreground">
                     Permanently removes your profile and history. It can&apos;t be undone, and you can keep using the site without an account.
                     {' '}A Plus subscription is cancelled first.
                 </p>
-                <div className={styles.actions}>
-                    <button type="button" className={`btn ${styles.btnDanger}`} onClick={() => dialog.current?.showModal()}>Delete my account…</button>
+                <div className="mt-2 flex flex-wrap gap-3">
+                    <DeleteDialog email={user.email} />
                 </div>
             </section>
-
-            <DeleteDialog dialogRef={dialog} email={user.email} />
         </>
     );
 }
 
-function DeleteDialog({ dialogRef, email }: { dialogRef: React.RefObject<HTMLDialogElement | null>; email: string }) {
+/** "Delete my account…" and the dialog it opens. Closing it puts focus back on the button. */
+function DeleteDialog({ email }: { email: string }) {
+    const [open, setOpen] = useState(false);
     const [typed, setTyped] = useState('');
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState('');
     const matches = typed.trim().toLowerCase() === email.toLowerCase();
 
-    const close = () => {
-        setTyped('');
-        setError('');
-        dialogRef.current?.close();
+    const change = (next: boolean) => {
+        if (!next) {
+            setTyped('');
+            setError('');
+        }
+        setOpen(next);
     };
 
     const confirm = async (e: React.FormEvent) => {
@@ -153,25 +163,32 @@ function DeleteDialog({ dialogRef, email }: { dialogRef: React.RefObject<HTMLDia
     };
 
     return (
-        <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="delete-dialog-title" onClose={() => { setTyped(''); setError(''); }}>
-            <form onSubmit={confirm} className="stack">
-                <h2 id="delete-dialog-title" className={styles.sectionTitle}>Delete your account?</h2>
-                <div className={`${styles.notice} ${styles.noticeDanger}`}>
-                    <Icon name="alert" />
-                    <span className={styles.noticeBody}>This permanently deletes your profile and all your history. Export your data first if you want a copy.</span>
-                </div>
-                <div className="field">
-                    <label className="field-label" htmlFor="delete-confirm">Type <strong>{email}</strong> to confirm</label>
-                    <input id="delete-confirm" className="input" value={typed} autoComplete="off" onChange={e => setTyped(e.target.value)} aria-describedby={error ? 'delete-error' : undefined} />
-                </div>
-                {error && <p id="delete-error" role="alert" className={styles.fieldError}>{error}</p>}
-                <div className={styles.dialogActions}>
-                    <button type="button" className="btn btn-ghost" onClick={close} disabled={deleting}>Keep my account</button>
-                    <button type="submit" className={`btn ${styles.btnDanger}`} disabled={!matches || deleting}>
-                        {deleting ? 'Deleting…' : 'Delete permanently'}
-                    </button>
-                </div>
-            </form>
-        </dialog>
+        <Dialog open={open} onOpenChange={change}>
+            <DialogTrigger asChild>
+                <Button type="button" variant="destructive">Delete my account…</Button>
+            </DialogTrigger>
+            <DialogContent showCloseButton={false} className="sm:max-w-[28rem]">
+                <form onSubmit={confirm} className="flex flex-col gap-4">
+                    <DialogTitle>Delete your account?</DialogTitle>
+                    <Alert variant="destructive">
+                        <Icon name="alert" />
+                        <DialogDescription className="col-start-2 text-[15px] text-foreground">
+                            This permanently deletes your profile and all your history. Export your data first if you want a copy.
+                        </DialogDescription>
+                    </Alert>
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="delete-confirm" className="block font-semibold [overflow-wrap:anywhere]">Type <strong className="font-bold">{email}</strong> to confirm</Label>
+                        <Input id="delete-confirm" value={typed} autoComplete="off" onChange={e => setTyped(e.target.value)} aria-describedby={error ? 'delete-error' : undefined} />
+                    </div>
+                    {error && <p id="delete-error" role="alert" className="text-sm text-danger">{error}</p>}
+                    <DialogFooter className="mt-2">
+                        <Button type="button" variant="ghost" onClick={() => change(false)} disabled={deleting}>Keep my account</Button>
+                        <Button type="submit" variant="destructive" disabled={!matches || deleting}>
+                            {deleting ? 'Deleting…' : 'Delete permanently'}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

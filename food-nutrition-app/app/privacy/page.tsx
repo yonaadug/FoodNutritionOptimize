@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import IntentLink from '@/components/ui/IntentLink';
 import LegalPage, { LawyerNote, Mail, Placeholder, Summary, type Section } from '@/components/legal/LegalPage';
+import { TABLE_SCROLL } from '@/components/legal/prose';
 import {
     BROWSER_STORAGE, COOKIES, EU_UK_REPRESENTATIVE, LEGAL_PATHS, MINIMUM_AGE, OWNER_LEGAL_NAME, OWNER_POSTAL_ADDRESS, RETENTION,
 } from '@/lib/legal';
@@ -174,7 +175,7 @@ export default function PrivacyPage() {
 
             <h2 id="processors">Who processes it</h2>
             <p>These companies process data for us, under their own privacy terms. We don&apos;t share your data with anyone else for their own use.</p>
-            <div className="table-scroll" tabIndex={0} role="group" aria-label="Service providers">
+            <div className={TABLE_SCROLL} tabIndex={0} role="group" aria-label="Service providers">
                 <table>
                     <thead>
                         <tr><th scope="col">Provider</th><th scope="col">What it does for us</th><th scope="col">What it receives</th></tr>
@@ -226,7 +227,7 @@ export default function PrivacyPage() {
             <p>We may disclose data if the law requires it, for example in response to a valid court order, and we&apos;ll tell you when the law allows.</p>
 
             <h2 id="retention">How long we keep it</h2>
-            <div className="table-scroll" tabIndex={0} role="group" aria-label="How long data is kept">
+            <div className={TABLE_SCROLL} tabIndex={0} role="group" aria-label="How long data is kept">
                 <table>
                     <thead><tr><th scope="col">Data</th><th scope="col">Kept for</th></tr></thead>
                     <tbody>
@@ -281,7 +282,7 @@ export default function PrivacyPage() {
                 rights to access, correct, delete, restrict and object to the use of your data, to receive it in a portable format, and to
                 withdraw consent at any time without affecting what happened before. Here is the legal basis for each use:
             </p>
-            <div className="table-scroll" tabIndex={0} role="group" aria-label="Lawful bases">
+            <div className={TABLE_SCROLL} tabIndex={0} role="group" aria-label="Lawful bases">
                 <table>
                     <thead><tr><th scope="col">Use</th><th scope="col">Legal basis</th></tr></thead>
                     <tbody>
@@ -335,7 +336,7 @@ export default function PrivacyPage() {
                 We use only first-party cookies that are needed for signing in. There are no advertising, analytics or third-party cookies,
                 so there&apos;s nothing to opt out of.
             </p>
-            <div className="table-scroll" tabIndex={0} role="group" aria-label="Cookies">
+            <div className={TABLE_SCROLL} tabIndex={0} role="group" aria-label="Cookies">
                 <table>
                     <thead><tr><th scope="col">Cookie</th><th scope="col">Purpose</th><th scope="col">Lasts</th></tr></thead>
                     <tbody>
@@ -348,7 +349,7 @@ export default function PrivacyPage() {
                 sends them, such as making a plan. Items marked &quot;personal&quot; are cleared when you sign out, delete your account, or someone
                 else signs in on the same browser; the theme stays, because it belongs to the device.
             </p>
-            <div className="table-scroll" tabIndex={0} role="group" aria-label="Browser storage">
+            <div className={TABLE_SCROLL} tabIndex={0} role="group" aria-label="Browser storage">
                 <table>
                     <thead><tr><th scope="col">Key</th><th scope="col">What it holds</th><th scope="col">Personal</th></tr></thead>
                     <tbody>

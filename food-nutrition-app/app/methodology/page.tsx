@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import IntentLink from '@/components/ui/IntentLink';
+import { PageDecor } from '@/components/decor';
+import { Breadcrumb, PROSE, TABLE_SCROLL } from '@/components/legal/prose';
+import PageContainer from '@/components/shell/PageContainer';
 
 export const metadata: Metadata = {
     title: 'How we source and match our data',
@@ -19,16 +21,12 @@ function Src({ href, children }: { href: string; children: React.ReactNode }) {
  */
 export default function MethodologyPage() {
     return (
-        <main className="container food-page">
-            <nav aria-label="Breadcrumb" className="breadcrumb">
-                <ol>
-                    <li><IntentLink href="/">Foods</IntentLink></li>
-                    <li aria-current="page">How we source our data</li>
-                </ol>
-            </nav>
+        <PageContainer className="flex flex-col gap-8 pt-10 pb-16 md:pt-14">
+            <PageDecor molecules={['vitamin-c', 'folate', 'vitamin-a', 'vitamin-b6']} />
+            <Breadcrumb current="How we source our data" />
 
-            <article className="panel prose">
-                <h1 className="section-title">How we show contaminants in food</h1>
+            <article className={PROSE}>
+                <h1 className="mb-6 text-[2.5rem] leading-[1.05] tracking-[-0.02em] md:text-[3.25rem]">How we show contaminants in food</h1>
                 <p>
                     Most foods contain traces of metals, and many have pesticide residues. On each food page, NutritionDictionary shows how much one serving
                     typically contains, using public testing data, so you can compare foods without reading raw numbers.
@@ -37,14 +35,14 @@ export default function MethodologyPage() {
                     <strong>This is general information, not medical advice.</strong> It shows typical levels, not what&apos;s in any one package.
                     If you&apos;re pregnant, feeding young children or have health concerns, talk to your clinician.
                 </p>
-                <p className="small secondary">
+                <p className="rounded-xl border border-border bg-surface-2 px-5 py-4 text-[15px] leading-relaxed text-muted-foreground">
                     On this page: <a href="#read-a-meter">Reading a meter</a> · <a href="#rows">What each row can say</a> · <a href="#references">Reference levels</a> ·{' '}
                     <a href="#similar-foods">How similar foods share data</a> · <a href="#sources">Sources</a> · <a href="#older-entries">Gaps in nutrition data</a>
                 </p>
 
                 <h2 id="read-a-meter">How to read a meter</h2>
                 <p>Each meter compares one serving with a health-based reference from a public agency. It updates when you change the serving size.</p>
-                <div className="table-scroll" tabIndex={0} role="group" aria-label="What each level means">
+                <div className={TABLE_SCROLL} tabIndex={0} role="group" aria-label="What each level means">
                     <table>
                         <thead>
                             <tr>
@@ -76,7 +74,7 @@ export default function MethodologyPage() {
                 </ul>
 
                 <h2 id="references">Reference levels</h2>
-                <div className="table-scroll" tabIndex={0} role="group" aria-label="Reference levels used">
+                <div className={TABLE_SCROLL} tabIndex={0} role="group" aria-label="Reference levels used">
                     <table>
                         <thead>
                             <tr><th scope="col">Contaminant</th><th scope="col">Reference</th><th scope="col">Set by</th><th scope="col">Notes</th></tr>
@@ -206,6 +204,6 @@ export default function MethodologyPage() {
                 </ul>
                 <p>Older entries are sometimes a different sample or variety, so treat these values as a good estimate. &ldquo;—&rdquo; means neither entry has a value, which isn&apos;t the same as zero.</p>
             </article>
-        </main>
+        </PageContainer>
     );
 }

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import IntentLink from '@/components/ui/IntentLink';
 import AccountFrame from '@/components/account/AccountFrame';
-import styles from '@/components/account/account.module.css';
+import { AccountHeading, AccountNote, FORM_CARD } from '@/components/account/parts';
+import { Button } from '@/components/ui/button';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,23 +29,27 @@ export default async function ConfirmSignInPage({ searchParams }: { searchParams
 
     return (
         <AccountFrame narrow>
-            <section className="panel" aria-labelledby="confirm-title">
+            <section className={FORM_CARD} aria-labelledby="confirm-title">
                 {hasToken
                     ? (
                         <>
-                            <h1 id="confirm-title" className={styles.heading}>Finish signing in</h1>
-                            <p className={styles.lede}>Press the button to sign in to NutritionDictionary on this device.</p>
-                            <form method="get" action="/api/auth/magic-link/verify" className={styles.form}>
+                            <AccountHeading id="confirm-title" inCard lede="Press the button to sign in to NutritionDictionary on this device.">Finish signing in</AccountHeading>
+                            <form method="get" action="/api/auth/magic-link/verify">
                                 {values.map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-                                <button type="submit" className="btn btn-primary btn-lg btn-block">Sign in</button>
+                                <Button type="submit" size="lg" className="w-full">Sign in</Button>
                             </form>
-                            <p className={styles.note}>If you didn&apos;t ask to sign in, you can close this page. Nothing happens unless you press the button.</p>
+                            <AccountNote>If you didn&apos;t ask to sign in, you can close this page. Nothing happens unless you press the button.</AccountNote>
                         </>
                     )
                     : (
                         <>
-                            <h1 id="confirm-title" className={styles.heading}>That link isn&apos;t complete</h1>
-                            <p className={styles.lede}>It may have been cut off by your email app. <IntentLink href="/account/sign-in">Request a new sign-in link</IntentLink>.</p>
+                            <AccountHeading
+                                id="confirm-title"
+                                inCard
+                                lede={<>It may have been cut off by your email app. <IntentLink href="/account/sign-in">Request a new sign-in link</IntentLink>.</>}
+                            >
+                                That link isn&apos;t complete
+                            </AccountHeading>
                         </>
                     )}
             </section>

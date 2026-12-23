@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import IntentLink from '@/components/ui/IntentLink';
 import { redirect } from 'next/navigation';
 import AccountFrame from '@/components/account/AccountFrame';
+import { AccountHeading, AccountNote, FORM_CARD } from '@/components/account/parts';
 import SignInForm from '@/components/account/SignInForm';
-import styles from '@/components/account/account.module.css';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import Icon from '@/components/ui/Icon';
 import { DEFAULT_AFTER_SIGN_IN, safeNextPath } from '@/lib/auth/next-path';
 import { getPageUser, getSignInOptions } from '@/lib/auth/pages';
@@ -32,35 +33,38 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     return (
         <AccountFrame narrow>
             {single(params.deleted) === '1' && (
-                <div role="status" className={`${styles.notice} ${styles.noticeSuccess}`}>
+                <Alert role="status" variant="success">
                     <Icon name="check" />
-                    <span className={styles.noticeBody}>Your account and history have been deleted.</span>
-                </div>
+                    <AlertDescription className="text-foreground">Your account and history have been deleted.</AlertDescription>
+                </Alert>
             )}
-            <section className="panel" aria-labelledby="sign-in-title">
-                <h1 id="sign-in-title" className={styles.heading}>Sign in</h1>
-                <p className={styles.lede}>
-                    Keep the foods, recipes and plans you look at, on any device. No password: we&apos;ll email you a link.
-                </p>
+            <section className={FORM_CARD} aria-labelledby="sign-in-title">
+                <AccountHeading
+                    id="sign-in-title"
+                    inCard
+                    lede={<>Keep the foods, recipes and plans you look at, on any device. No password: we&apos;ll email you a link.</>}
+                >
+                    Sign in
+                </AccountHeading>
                 {error && (
-                    <div role="alert" className={`${styles.notice} ${styles.noticeWarning}`} style={{ marginTop: 16 }}>
+                    <Alert role="alert" variant="warning">
                         <Icon name="alert" />
-                        <span className={styles.noticeBody}>{error}</span>
-                    </div>
+                        <AlertDescription className="text-foreground">{error}</AlertDescription>
+                    </Alert>
                 )}
                 {options.available
                     ? <SignInForm next={next} consoleLinks={options.consoleLinks} google={options.google} />
                     : (
-                        <div role="status" className={styles.notice} style={{ marginTop: 16 }}>
+                        <Alert role="status">
                             <Icon name="info" />
-                            <span className={styles.noticeBody}>Sign-in isn&apos;t available right now. Everything else on the site works without an account.</span>
-                        </div>
+                            <AlertDescription className="text-foreground">Sign-in isn&apos;t available right now. Everything else on the site works without an account.</AlertDescription>
+                        </Alert>
                     )}
-                <p className={styles.note}>
+                <AccountNote>
                     We store your email and what you choose to keep here, and you can export or delete it at any time
                     (<IntentLink href={LEGAL_PATHS.privacy}>Privacy Policy</IntentLink>).
                     The whole site works without an account. <IntentLink href={next === DEFAULT_AFTER_SIGN_IN ? '/' : next}>Continue without signing in</IntentLink>
-                </p>
+                </AccountNote>
             </section>
         </AccountFrame>
     );

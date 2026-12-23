@@ -1,15 +1,20 @@
 'use client';
 
+import { CheckIcon } from 'lucide-react';
 import IntentLink from '@/components/ui/IntentLink';
 import { apiFetch } from '@/lib/auth/client';
 import { LEGAL_PATHS, MINIMUM_AGE, POLICY_VERSIONS } from '@/lib/legal';
-import styles from './consent.module.css';
+import { cn } from '@/lib/utils';
 
 /**
  * The three boxes a person ticks before they get an account (lib/consent.ts has the
  * flow). The health-data box is separate and specific, and its disclosure says what is
  * collected, why, who processes it and how to withdraw, as Washington's My Health My
  * Data Act asks of a consent request.
+ *
+ * The boxes are real <input type="checkbox">es (not the Radix Checkbox, which is a button),
+ * drawn to look like components/ui/checkbox.tsx: they keep their name, their native
+ * keyboard and form behaviour, and work for anything that ticks a checkbox input.
  */
 
 export interface ConsentChoices {
@@ -70,40 +75,52 @@ export default function ConsentChecks({ value, onChange, missing, idPrefix, lege
         const isMissing = missing.includes(key);
         const describers = [describedBy, isMissing ? errorId : undefined].filter(Boolean).join(' ') || undefined;
         return (
-            <label className={`${styles.check} ${isMissing ? styles.missing : ''}`} htmlFor={id}>
-                <input
-                    id={id}
-                    type="checkbox"
-                    name={key}
-                    checked={value[key]}
-                    onChange={set(key)}
-                    aria-invalid={isMissing || undefined}
-                    aria-describedby={describers}
-                    data-testid={`consent-${key}`}
-                />
-                <span>{label}</span>
+            <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-normal" htmlFor={id}>
+                <span className="relative mt-0.5 grid size-5 flex-none">
+                    <input
+                        id={id}
+                        type="checkbox"
+                        name={key}
+                        checked={value[key]}
+                        onChange={set(key)}
+                        aria-invalid={isMissing || undefined}
+                        aria-describedby={describers}
+                        data-testid={`consent-${key}`}
+                        className={cn(
+                            'peer col-start-1 row-start-1 size-5 cursor-pointer appearance-none rounded-[6px] border-[1.5px] border-input bg-card transition-[background-color,border-color,box-shadow]',
+                            'checked:border-primary checked:bg-primary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35',
+                            'aria-invalid:border-destructive aria-invalid:outline-2 aria-invalid:outline-offset-2 aria-invalid:outline-danger',
+                        )}
+                    />
+                    <CheckIcon
+                        aria-hidden="true"
+                        strokeWidth={3}
+                        className="pointer-events-none col-start-1 row-start-1 size-3.5 place-self-center text-primary-foreground opacity-0 peer-checked:opacity-100"
+                    />
+                </span>
+                <span className="[&_a]:font-semibold">{label}</span>
             </label>
         );
     };
     const disclosureId = `${idPrefix}-health-disclosure`;
     return (
-        <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>{legend}</legend>
+        <fieldset className="flex min-w-0 flex-col gap-3.5">
+            <legend className="mb-3 p-0 font-heading text-xl font-semibold">{legend}</legend>
             {box('acceptTerms', <>I agree to the <IntentLink href={LEGAL_PATHS.terms} target="_blank">Terms of Use</IntentLink> and have read the <IntentLink href={LEGAL_PATHS.privacy} target="_blank">Privacy Policy</IntentLink>.</>)}
             {box('ageConfirmed', <>I am {MINIMUM_AGE} or older.</>)}
-            <div>
+            <div className="flex flex-col gap-2">
                 {box(
                     'healthDataConsent',
                     <>I consent to NutritionDictionary collecting and using my consumer health data to run my account, as described in the <IntentLink href={LEGAL_PATHS.healthData} target="_blank">Consumer Health Data Privacy Policy</IntentLink>.</>,
                     disclosureId,
                 )}
-                <div id={disclosureId} className={styles.disclosure}>
+                <div id={disclosureId} className="ml-8 rounded-lg border border-border bg-surface-2 px-4 py-3 text-sm leading-normal text-muted-foreground">
                     What this covers:
-                    <ul>
-                        <li><strong>What:</strong> the foods, recipes and plans you save, and the diet goals in them, which can say something about your health.</li>
-                        <li><strong>Why:</strong> only to show you your history on any device and run the features you use.</li>
-                        <li><strong>Who:</strong> our hosting provider (Amazon Web Services) processes it for us. We never sell it or use it for ads.</li>
-                        <li><strong>Withdraw</strong> at any time by deleting your account.</li>
+                    <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-[1.2em]">
+                        <li><strong className="text-foreground">What:</strong> the foods, recipes and plans you save, and the diet goals in them, which can say something about your health.</li>
+                        <li><strong className="text-foreground">Why:</strong> only to show you your history on any device and run the features you use.</li>
+                        <li><strong className="text-foreground">Who:</strong> our hosting provider (Amazon Web Services) processes it for us. We never sell it or use it for ads.</li>
+                        <li><strong className="text-foreground">Withdraw</strong> at any time by deleting your account.</li>
                     </ul>
                 </div>
             </div>

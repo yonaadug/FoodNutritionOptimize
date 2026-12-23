@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { LoaderCircleIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import IntentLink from '@/components/ui/IntentLink';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,8 +33,6 @@ interface Props {
  */
 const CELL = 'px-2 py-3.5 align-top first:pl-0 max-[680px]:block max-[680px]:p-0';
 const LABELLED = 'max-[680px]:col-span-full max-[680px]:before:mb-1 max-[680px]:before:block max-[680px]:before:text-[13px] max-[680px]:before:font-bold max-[680px]:before:text-subtle-foreground max-[680px]:before:content-[attr(data-label)]';
-/** The look of the theme's Input, for NumberInput (components/ui), whose own classes are the old ones. */
-const NUMBER_INPUT = 'h-11 w-[72px] rounded-md border-[1.5px] border-input bg-card px-2.5 text-base text-foreground tabular-nums shadow-none outline-none transition-[color,border-color,box-shadow] hover:border-subtle-foreground/50 focus:border-ring focus:shadow-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 max-[680px]:w-[88px]';
 
 function gramsText(g: number | null): string {
     if (g === null) return '—';
@@ -110,7 +108,7 @@ function IngredientRow({ row, index, onAmount, onFood, onRemove }: {
                         <NumberInput
                             label={`Amount of ${row.name}`}
                             hideLabel
-                            className={NUMBER_INPUT}
+                            className="w-[72px] px-2.5 max-[680px]:w-[88px]"
                             value={row.quantity ?? undefined}
                             onChange={v => onAmount(row.id, v ?? null, row.unit)}
                         />
@@ -221,7 +219,7 @@ function AddIngredient({ onAdd }: { onAdd: Props['onAdd'] }) {
                     onChange={e => setLine(e.target.value)}
                 />
                 <Button type="submit" variant="soft" disabled={!line.trim() || busy}>
-                    {busy ? <LoaderCircleIcon className="animate-spin" aria-hidden="true" /> : <Icon name="plus" size={16} />} Add
+                    {busy ? <Spinner /> : <Icon name="plus" size={16} />} Add
                 </Button>
             </div>
             {error && <p id="add-ingredient-error" className="text-[13px] text-danger" role="alert">{error}</p>}

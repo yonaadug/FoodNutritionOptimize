@@ -2,7 +2,8 @@
 
 import Icon from '@/components/ui/Icon';
 import { Button } from '@/components/ui/button';
-import { EYEBROW, Spinner } from '@/components/planner/ui';
+import { EYEBROW } from '@/components/planner/ui';
+import { Spinner } from '@/components/ui/spinner';
 import type { StepId } from '@/hooks/useStep';
 
 export type { StepId };

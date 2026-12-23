@@ -1,6 +1,6 @@
 'use client';
 
-import { LoaderCircleIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import IntentLink from '@/components/ui/IntentLink';
 import { useEffect, useRef, useState } from 'react';
 import DraftNote from '@/components/legal/DraftNote';
@@ -14,7 +14,7 @@ import ConsentChecks, { focusFirstMissing, missingChoices, NO_CHOICES, sendConse
 export function TakingYouBack() {
     return (
         <p className="flex items-center gap-2 text-muted-foreground" role="status">
-            <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" /> Taking you back…
+            <Spinner className="size-4" /> Taking you back…
         </p>
     );
 }

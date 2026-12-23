@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircleIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
 import { Input } from '@/components/ui/input';
@@ -93,7 +93,7 @@ export default function FoodChooser({ row, onPick, onClose }: {
                                 disabled={picking !== null}
                                 onClick={() => void pick(o.fdcId)}
                             >
-                                {picking === o.fdcId && <LoaderCircleIcon className="size-4 flex-none animate-spin text-primary" aria-hidden="true" />}
+                                {picking === o.fdcId && <Spinner className="size-4 flex-none text-primary" />}
                                 {o.description}
                             </button>
                         </li>

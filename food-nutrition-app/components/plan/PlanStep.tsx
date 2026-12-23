@@ -15,7 +15,8 @@ import { presetTitle } from '@/components/planner/goals';
 import {
     GOAL_KEYS, amountFor, displayFoodName, fmtNumber, householdAmount, nutrientLabel, nutrientUnit, num, shortFoodName, splitFoodName,
 } from '@/components/planner/nutrients';
-import { Disclosure, EYEBROW, FADE_IN, PANEL_SUB, PANEL_TITLE, Spinner, UPDATING } from '@/components/planner/ui';
+import { Disclosure, EYEBROW, FADE_IN, PANEL_SUB, PANEL_TITLE, UPDATING } from '@/components/planner/ui';
+import { Spinner } from '@/components/ui/spinner';
 import { typicalServing } from '@/lib/servings';
 import { goalProgress, goalSummary, olderEntryUse, parseIssues, recipeCaveats, unusedFoods, warningText, type GoalProgress } from './analysis';
 import InfeasibleHelp from './InfeasibleHelp';
@@ -504,9 +505,8 @@ function MealRow({ item, index }: { item: MealItem; index: number }) {
 }
 
 /** The bar's colour for each state; "could be over" is striped, since it isn't known. */
-const TONE: Record<string, MeterTone> = { met: 'default', low: 'low', high: 'high', uncertain: 'low', unknown: 'default' };
+const TONE: Record<string, MeterTone> = { met: 'default', low: 'low', high: 'high', uncertain: 'uncertain', unknown: 'default' };
 const STATUS_TEXT: Record<string, string> = { met: 'text-success', low: 'text-warning', high: 'text-danger', uncertain: 'text-warning' };
-const STRIPES = '[&>span]:bg-[repeating-linear-gradient(-45deg,var(--warning)_0_6px,color-mix(in_srgb,var(--warning)_55%,transparent)_6px_12px)]';
 
 function ProgressBar({ p, usesOlderEntry }: { p: GoalProgress; usesOlderEntry: boolean }) {
     const unit = nutrientUnit(p.key);
@@ -539,13 +539,9 @@ function ProgressBar({ p, usesOlderEntry }: { p: GoalProgress; usesOlderEntry: b
                     <strong className="text-foreground">{fmtNumber(p.value)}</strong> {unit} <span className="text-subtle-foreground">/ {target}</span>
                 </span>
             </div>
-            <div className="relative" role="meter" aria-label={`${label}: ${floor ? 'at least ' : ''}${fmtNumber(p.value)} ${unit}, goal ${target}`}
-                aria-valuenow={p.value ?? 0} aria-valuemin={0} aria-valuemax={ref}>
-                <Meter value={fillPct} tone={TONE[tone] ?? 'default'} className={cn('h-2', tone === 'uncertain' && STRIPES)} />
-                {p.min !== undefined && p.max !== undefined && p.max > 0 && (
-                    <span aria-hidden="true" className="absolute -top-0.5 -bottom-0.5 w-0.5 rounded-full bg-muted-foreground/70" style={{ left: `${Math.min(100, (p.min / p.max) * 100)}%` }} />
-                )}
-            </div>
+            <Meter value={fillPct} tone={TONE[tone] ?? 'default'} className="h-2"
+                marker={p.min !== undefined && p.max !== undefined && p.max > 0 ? (p.min / p.max) * 100 : undefined}
+                label={`${label}: ${floor ? 'at least ' : ''}${fmtNumber(p.value)} ${unit}, goal ${target}`} now={p.value ?? 0} max={ref} />
             <div className={cn('mt-1 text-xs font-semibold', STATUS_TEXT[p.status === 'unknown' ? 'low' : tone])}>
                 {p.status === 'met' && !p.uncertain ? '✓ ' : p.uncertain ? '⚠ ' : ''}{statusText}
                 {p.safeMax !== undefined && p.status !== 'high' && <span className="font-normal text-subtle-foreground"> · safe upper limit {fmtNumber(p.safeMax)} {unit}</span>}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { LoaderCircleIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { MOLECULES, moleculesFor, PageDecor, type MoleculeId } from '@/components/decor';
 import { dailyValue } from '@/components/planner/nutrients';
 import PageContainer from '@/components/shell/PageContainer';
@@ -405,7 +405,7 @@ export default function RecipeAnalyzer({ onRecipeAnalyzed, urlId }: RecipeAnalyz
                         // eslint-disable-next-line @next/next/no-img-element
                         <img className="max-h-[220px] max-w-[220px] rounded-lg object-cover" src={photoUrl} alt="Your photo" />
                     )}
-                    <LoaderCircleIcon className="size-8 animate-spin text-primary" aria-hidden="true" />
+                    <Spinner className="size-8 text-primary" />
                     <p className="font-heading text-xl font-semibold">{openingSaved ? 'Opening your recipe…' : 'Reading your recipe…'}</p>
                     <Button variant="ghost" onClick={cancelReading}>Cancel</Button>
                 </div>

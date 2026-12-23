@@ -1,6 +1,6 @@
 'use client';
 
-import { LoaderCircleIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { useRef, useState } from 'react';
 import DraftNote from '@/components/legal/DraftNote';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -160,7 +160,7 @@ export default function SignInForm({ next, consoleLinks, google }: Props) {
                 </div>
                 {status.state === 'error' && <p id="sign-in-error" role="alert" className="text-sm text-danger">{status.message}</p>}
                 <Button type="submit" size="lg" className="w-full" disabled={sending}>
-                    {sending ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" /> Sending…</> : 'Email me a sign-in link'}
+                    {sending ? <><Spinner /> Sending…</> : 'Email me a sign-in link'}
                 </Button>
             </form>
             {consoleLinks && !sending && (

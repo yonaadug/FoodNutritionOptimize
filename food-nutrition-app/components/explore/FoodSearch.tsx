@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/foods/TypePicker';
+import { Spinner } from '@/components/ui/spinner';
 import { appendGroups, fetchGroupedSearch } from '@/hooks/useFoodSearch';
 import FoodGroupRow from './FoodGroupRow';
 import { ResultCardSkeleton } from './FoodResultRow';

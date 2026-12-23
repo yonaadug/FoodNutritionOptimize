@@ -1,3 +1,4 @@
+import type { OwnerNotifier } from './owner-notice';
 import { getSessionCookie } from 'better-auth/cookies';
 import { cancelSubscriptionForDeletion } from '@/lib/billing/cancel';
 import { historyItemVisible, listHistoryWithLimit } from '@/lib/billing/history-limits';
@@ -30,6 +31,8 @@ export interface AccountDeps {
     auth: Auth;
     /** Stripe, for plans and billing (lib/billing). Absent means billing is off. */
     stripe?: StripeProvider;
+    /** Emails the owner about accounts (lib/auth/owner-notice.ts). Absent or null: nothing is sent (dev, tests). */
+    notifyOwner?: OwnerNotifier | null;
 }
 
 const COOKIE_PREFIX = 'md';

@@ -151,7 +151,7 @@ export default function HistoryView() {
                     {data.limited && data.limited.hidden > 0 && (
                         <AccountNote data-testid="history-limited">
                             Showing your newest {data.limited.limit} {tab.label.toLowerCase()}. {data.limited.hidden} older {data.limited.hidden === 1 ? 'one is' : 'ones are'} kept
-                            in your account and come back with <IntentLink href="/plus">Plus</IntentLink>. Your data export includes them all.
+                            in your account and come back with <IntentLink href="/pricing">Plus</IntentLink>. Your data export includes them all.
                         </AccountNote>
                     )}
                     {data.nextCursor && (

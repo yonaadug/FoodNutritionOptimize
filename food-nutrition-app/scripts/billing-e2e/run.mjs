@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Stripe from 'stripe';
+import { AI_BURST_LIMIT, AI_READ_LIMITS } from '../../lib/billing/entitlements.ts';
 import { POLICY_VERSIONS } from '../../lib/legal.ts';
 import { EntitlementStore } from '../../lib/user-store/entitlements.ts';
 import { SqliteTable } from '../../lib/user-store/sqlite-table.ts';
@@ -160,7 +161,7 @@ try {
             const p = session?.params ?? {};
             const ok = res.status === 200 && /^https:\/\/checkout\.stripe\.com\//.test(res.data.url) && p.line_items?.['0']?.price === price
                 && p.client_reference_id === u.userId && p.metadata?.userId === u.userId && p.subscription_data?.metadata?.userId === u.userId
-                && p.success_url === `${site(PORTS.web)}/plus/welcome?session_id={CHECKOUT_SESSION_ID}` && p.cancel_url === `${site(PORTS.web)}/plus` && p.mode === 'subscription';
+                && p.success_url === `${site(PORTS.web)}/plus/welcome?session_id={CHECKOUT_SESSION_ID}` && p.cancel_url === `${site(PORTS.web)}/pricing` && p.mode === 'subscription';
             check('1 checkout', `${u === trial ? 'trial' : 'free'} account starts Checkout, ${interval}ly (stripe-mock accepted the params)`, ok, `${res.status} price=${p.line_items?.['0']?.price} ref=${p.client_reference_id === u.userId}`);
         }
     }
@@ -183,7 +184,7 @@ try {
     check('2 webhook', 'after bad signatures the subscription was never read from Stripe', !(await calls()).some(c => c.path === `/v1/subscriptions/${subId}`));
     const first = await deliver(completed);
     const planAfter = await me(trial);
-    check('2 webhook', 'checkout.session.completed (on the APP_ROLE=stripe-webhook server, no AUTH_SECRET): Plus with 50 AI reads', first.status === 200 && planAfter.plan === 'plus' && planAfter.features.aiReads && planAfter.aiReads.limit === 50, `${first.status} ${JSON.stringify(first.data)} plan=${planAfter.plan}`);
+    check('2 webhook', `checkout.session.completed (on the APP_ROLE=stripe-webhook server, no AUTH_SECRET): Plus with ${AI_READ_LIMITS.plus.limit} AI reads`, first.status === 200 && planAfter.plan === 'plus' && planAfter.features.aiReads && planAfter.aiReads.limit === AI_READ_LIMITS.plus.limit, `${first.status} ${JSON.stringify(first.data)} plan=${planAfter.plan}`);
     const recordBefore = await ents.get(trial.userId);
     const dup = await deliver(completed);
     const recordAfter = await ents.get(trial.userId);
@@ -222,9 +223,24 @@ try {
     // ------------------------------------------------------------ 3. the paid-AI gate through POST /api/recipes/parse
     // The subscriber's 14-day app trial is long over, so without a good subscription the plan is free.
     await ents.update(trial.userId, r => ({ ...r, trialStartedAt: new Date(Date.now() - 60 * DAY * 1000).toISOString() }));
+    // One account may make AI_BURST_LIMIT AI reads per fixed window (lib/billing/ai-gate.ts). Before a read
+    // that should go through, wait for the next window when this one is used up.
+    const burst = { window: -1, used: 0 };
+    const aiSlot = async () => {
+        const window = Math.floor(Date.now() / 1000 / AI_BURST_LIMIT.windowSeconds);
+        if (window !== burst.window) Object.assign(burst, { window, used: 0 });
+        if (burst.used >= AI_BURST_LIMIT.limit) {
+            await new Promise(r => setTimeout(r, ((window + 1) * AI_BURST_LIMIT.windowSeconds * 1000) - Date.now() + 250));
+            Object.assign(burst, { window: window + 1, used: 0 });
+        }
+        burst.used++;
+    };
+    await aiSlot();
     const a = await photo(trial);
     const used = (await me(trial)).aiReads;
-    check('3 AI gate', 'active: a photo is read by AI (mock provider), one AI read of 50 used', a.status === 200 && a.data.ingredients?.length > 0 && used.used === 1 && used.limit === 50, `${a.status} used=${used.used}/${used.limit}`);
+    check('3 AI gate', `active: a photo is read by AI (mock provider), one AI read of ${AI_READ_LIMITS.plus.limit} used (1 of ${AI_READ_LIMITS.plus.perDay} today)`,
+        a.status === 200 && a.data.ingredients?.length > 0 && used.used === 1 && used.limit === AI_READ_LIMITS.plus.limit && used.today?.used === 1 && used.today?.limit === AI_READ_LIMITS.plus.perDay, `${a.status} used=${used.used}/${used.limit}`);
+    await aiSlot();
     const t = await unsureText(trial);
     check('3 AI gate', 'active: unsure pasted text is read by AI (no aiNote), a second read used', t.status === 200 && !t.data.aiNote && (await me(trial)).aiReads.used === 2, `${t.status} note=${t.data.aiNote?.code}`);
     const signedOut = await photo(null);
@@ -246,6 +262,7 @@ try {
             `${r.status} ${r.data.code} plan=${p.plan} week=${p.features.weekPlanner} upgrade=${r.data.details?.upgradeUrl}`);
         await putSub(subId, subscription(cus, trial.userId));
         await deliver(event('customer.subscription.updated', { id: subId, customer: cus }));
+        await aiSlot();
         const back = await photo(trial);
         check('3 AI gate', `resubscribed / paid after ${status}: AI allowed again`, back.status === 200, String(back.status));
     }
@@ -256,6 +273,7 @@ try {
     const endAt = now() + 5 * DAY;
     await putSub(subId, subscription(cus, trial.userId, { cancel_at_period_end: true, cancel_at: endAt, items: { object: 'list', data: [{ id: 'si', current_period_end: endAt, price: { id: 'price_e2e_monthly', recurring: { interval: 'month' } } }] } }));
     await deliver(event('customer.subscription.updated', { id: subId, customer: cus }));
+    await aiSlot();
     const cpe = await photo(trial);
     const cpePlan = await me(trial);
     check('3 AI gate', 'cancel_at_period_end before the period end: AI still allowed; account page says cancelling', cpe.status === 200 && cpePlan.subscription.cancelAtPeriodEnd, String(cpe.status));
@@ -287,6 +305,7 @@ try {
     const sub2 = `sub_e2e_again_${Date.now()}`;
     await putSub(sub2, subscription(cus, trial.userId, { items: { object: 'list', data: [{ id: 'si2', current_period_end: now() + 365 * DAY, price: { id: 'price_e2e_annual', recurring: { interval: 'year' } } }] } }));
     await deliver(event('checkout.session.completed', { id: 'cs_again', object: 'checkout.session', mode: 'subscription', client_reference_id: trial.userId, customer: cus, subscription: sub2 }));
+    await aiSlot();
     const restored = await photo(trial);
     const rp = await me(trial);
     check('3 AI gate', 'cancelled -> new Checkout (not the portal) -> paid: AI restored, yearly', dead.status === 403 && re.status === 200 && !re.data.portal && restored.status === 200 && rp.subscription.interval === 'year', `${dead.status} ${re.status} ${restored.status}`);

@@ -6,7 +6,12 @@ const item = (label: string) => NAV_ITEMS.find(i => i.label === label)!;
 
 describe('NAV_ITEMS', () => {
     it('lists the sections in order, foods first', () => {
-        assert.deepEqual(NAV_ITEMS.map(i => [i.label, i.href]), [['Foods', '/'], ['Plan', '/plan'], ['Recipes', '/recipes']]);
+        assert.deepEqual(NAV_ITEMS.map(i => [i.label, i.href]), [['Foods', '/'], ['Plan', '/plan'], ['Recipes', '/recipes'], ['Pricing', '/pricing']]);
+    });
+    it('lights Pricing up on the page after Checkout too', () => {
+        assert.equal(isNavActive(item('Pricing'), '/pricing'), true);
+        assert.equal(isNavActive(item('Pricing'), '/plus/welcome'), true);
+        assert.equal(isNavActive(item('Pricing'), '/plan'), false);
     });
     it('leaves account pages to the account menu, so none of the sections light up there', () => {
         for (const p of ['/account', '/account/history', '/account/sign-in']) {

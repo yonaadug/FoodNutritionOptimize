@@ -18,6 +18,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     { href: '/', label: 'Foods', hint: 'Look up any food and its nutrients', alsoActiveOn: ['/food', '/nutrients', '/methodology'] },
     { href: '/plan', label: 'Plan', hint: 'Plan a day of eating that meets your goals' },
     { href: '/recipes', label: 'Recipes', hint: 'Work out the nutrition of a recipe' },
+    { href: '/pricing', label: 'Pricing', hint: 'What is free, and what Plus adds', alsoActiveOn: ['/plus'] },
 ];
 
 function under(pathname: string, prefix: string): boolean {

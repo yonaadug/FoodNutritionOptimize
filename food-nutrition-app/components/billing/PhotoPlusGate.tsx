@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
 import { signInPath } from '@/lib/auth/next-path';
 import { AI_READ_LIMITS, PRICES } from '@/lib/billing/entitlements';
-import { aiQuotaMessage } from '@/lib/billing/quota';
+import { aiDailyQuotaMessage, aiQuotaMessage } from '@/lib/billing/quota';
 import { UpgradeCard } from '@/components/ui/upgrade-card';
 import { usePlus } from './usePlus';
 
@@ -18,7 +18,7 @@ const PASTE_FREE = 'You can still paste the recipe as text, free.';
  * Wraps the photo buttons on /recipes. Reading a photo uses AI, which is paid Plus only
  * (docs/DECISIONS.md, 2026-11-20). Signed out: sign in, then Plus. Free or trial: an
  * upgrade card in place of the buttons. Plus with a payment problem: a pointer to Manage
- * subscription. Plus: the buttons and the AI reads left this month, or when more come.
+ * subscription. Plus: the buttons and the AI reads left this month and today, or when more come.
  *
  * This only shapes the page. POST /api/recipes/parse checks the plan on the server
  * (lib/billing/ai-gate.ts) whatever the page shows.
@@ -33,10 +33,10 @@ export default function PhotoPlusGate({ children }: { children: React.ReactNode 
         return (
             <UpgradeCard variant="compact" data-testid="photo-sign-in" icon={<Icon name="sparkle" size={18} />}
                 title="Photo reading is part of Plus"
-                description={`We read photos with AI, which is part of Plus: up to ${AI_READ_LIMITS.plus.limit} AI reads a month for ${PRICES.month.label}. Sign in, then choose Plus.`}
+                description={`We read photos with AI, which is part of Plus: up to ${AI_READ_LIMITS.plus.limit} AI reads a month (${AI_READ_LIMITS.plus.perDay} a day) for ${PRICES.month.label}. Sign in, then choose Plus.`}
                 action={<>
                     <Button asChild variant="default"><IntentLink href={signInPath(pathname)}>Sign in</IntentLink></Button>
-                    <Button asChild variant="outline"><IntentLink href="/plus">See what Plus adds</IntentLink></Button>
+                    <Button asChild variant="outline"><IntentLink href="/pricing">See what Plus adds</IntentLink></Button>
                 </>}
                 note={PASTE_FREE} />
         );
@@ -58,7 +58,7 @@ export default function PhotoPlusGate({ children }: { children: React.ReactNode 
                 description={plan?.plan === 'trial'
                     ? `Your trial includes the week planner and more, but not AI reads. With Plus (${PRICES.month.label} a month), we read up to ${AI_READ_LIMITS.plus.limit} recipe photos and tricky pasted recipes a month with AI.`
                     : `With Plus (${PRICES.month.label} a month), we read up to ${AI_READ_LIMITS.plus.limit} recipe photos and tricky pasted recipes a month with AI.`}
-                action={<Button asChild variant="default"><IntentLink href="/plus">See what Plus adds</IntentLink></Button>}
+                action={<Button asChild variant="default"><IntentLink href="/pricing">See what Plus adds</IntentLink></Button>}
                 note={PASTE_FREE} />
         );
     }
@@ -69,11 +69,17 @@ export default function PhotoPlusGate({ children }: { children: React.ReactNode 
             <UpgradeCard variant="compact" data-testid="photo-quota-gate" description={aiQuotaMessage(reads)} note={PASTE_FREE} />
         );
     }
+    if (reads.today && reads.today.remaining <= 0) {
+        return (
+            <UpgradeCard variant="compact" data-testid="photo-quota-gate" data-cap="day" description={aiDailyQuotaMessage(reads, new Date())} note={PASTE_FREE} />
+        );
+    }
     return (
         <>
             {children}
             <p className={INLINE} data-testid="photo-quota-left">
-                {reads.remaining} of {reads.limit} AI {reads.limit === 1 ? 'read' : 'reads'} left this month.
+                {reads.remaining} of {reads.limit} AI {reads.limit === 1 ? 'read' : 'reads'} left this month
+                {reads.today ? `, ${reads.today.remaining} of ${reads.today.limit} today` : ''}.
             </p>
         </>
     );

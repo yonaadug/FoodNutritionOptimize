@@ -29,9 +29,8 @@ export const RATE_RULES = {
     signInEmail: { limit: 5, windowSeconds: 3600 },
 } as const satisfies Record<string, RateRule>;
 
-/** Count this request and report whether it is within the rule. */
-export async function hit(table: SingleTable, scope: string, id: string, rule: RateRule, secret: string): Promise<{ allowed: boolean; retryAfter: number }> {
-    const now = nowSeconds();
+/** Count this request and report whether it is within the rule. `now` is in epoch seconds (tests pass their own clock). */
+export async function hit(table: SingleTable, scope: string, id: string, rule: RateRule, secret: string, now: number = nowSeconds()): Promise<{ allowed: boolean; retryAfter: number }> {
     const window = Math.floor(now / rule.windowSeconds);
     const count = await table.increment(
         { PK: `RL#${scope}#${pseudonym(id, secret)}`, SK: `W#${window}` },

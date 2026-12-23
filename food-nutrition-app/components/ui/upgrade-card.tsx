@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils"
 /**
  * The card that offers NutritionDictionary Plus where a Plus feature would be (the week
  * planner, recipe photos, the plan's contaminant check). Presentational only: whether to
- * show it, and the buttons' actions, stay with components/billing (PlusGate, PlusActions).
+ * show it, and the buttons' actions, stay with components/billing (PlusGate, PricingPlans).
  *
  *   <UpgradeCard title="Plan a whole week" description="..."
  *       features={["Seven days that meet your goals", "A grocery list"]}
- *       action={<PlusActions ... />} />
+ *       action={<Button ... />} />
  *
  * `variant="compact"` is the small version that sits inside another card, in place of the
  * controls it stands for (a dashed soft panel, no eyebrow). Its title is a bold line, not a

@@ -20,9 +20,22 @@ export const planDate = (iso: string, withYear = true) => new Date(iso).toLocale
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
+/** "N of <monthly cap> this month · M of <daily cap> today": the usage line on /account and /pricing. */
+export function aiUsageText(reads: PlanSummary['aiReads']): string {
+    const month = `${reads.used} of ${reads.limit} this month`;
+    return reads.today ? `${month} · ${reads.today.used} of ${reads.today.limit} today` : month;
+}
+
+/** When the counts start again, or why there are none left. */
+export function aiResetText(reads: PlanSummary['aiReads']): string {
+    if (reads.remaining <= 0) return `You've used this month's AI reads. They start again on ${planDate(reads.resetsAt, false)}.`;
+    if (reads.today && reads.today.remaining <= 0) return `You've used today's AI reads. More at midnight UTC; the month resets on ${planDate(reads.resetsAt, false)}.`;
+    return `Resets ${planDate(reads.resetsAt, false)}; the daily count at midnight UTC.`;
+}
+
 /** The "AI recipe reads" fact on /account. Only paid Plus has any. */
 export function aiReadsLine(plan: Pick<PlanSummary, 'plan' | 'features' | 'aiReads'>): string {
-    if (plan.features.aiReads) return `${plan.aiReads.used} of ${plan.aiReads.limit} used this month`;
+    if (plan.features.aiReads) return aiUsageText(plan.aiReads);
     if (plan.plan === 'plus') return 'Paused until your subscription is active and paid again';
     if (plan.plan === 'trial') return 'Not in the trial: paid Plus only';
     return 'Part of Plus';
@@ -101,7 +114,12 @@ export default function PlanSection({ initial }: { initial: PlanSummary | null |
                 <div className="rounded-lg border border-border bg-surface-2 px-4 py-3.5">
                     <p className="text-[13px] font-bold text-subtle-foreground">AI recipe reads</p>
                     <p className="mt-0.5 font-semibold tabular-nums" data-testid="ai-reads-usage">{reads ? aiReadsLine(plan) : 'Part of Plus'}</p>
-                    {plan.features.aiReads && <Meter value={fill} className="mt-2.5 h-2" />}
+                    {plan.features.aiReads && (
+                        <>
+                            <Meter value={fill} className="mt-2.5 h-2" />
+                            <p className="mt-2 text-[13px] text-subtle-foreground" data-testid="ai-reads-reset">{aiResetText(reads)}</p>
+                        </>
+                    )}
                 </div>
                 <div className="rounded-lg border border-border bg-surface-2 px-4 py-3.5">
                     <p className="text-[13px] font-bold text-subtle-foreground">Saved plans and recipes</p>
@@ -116,7 +134,7 @@ export default function PlanSection({ initial }: { initial: PlanSummary | null |
                         : null}
                     {plan.plan !== 'plus' && (
                         <Button asChild variant={plan.hasBillingAccount ? 'outline' : 'default'}>
-                            <IntentLink href="/plus">{plan.plan === 'trial' ? 'Keep Plus after the trial' : 'See what Plus adds'}</IntentLink>
+                            <IntentLink href="/pricing">{plan.plan === 'trial' ? 'Keep Plus after the trial' : 'See what Plus adds'}</IntentLink>
                         </Button>
                     )}
                 </div>

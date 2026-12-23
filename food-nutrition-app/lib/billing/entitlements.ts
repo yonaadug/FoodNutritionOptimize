@@ -32,17 +32,34 @@ export const TRIAL_DAYS = 14;
 export const PAST_DUE_GRACE_DAYS = 3;
 
 /**
- * AI reads a month (docs/STRIPE_PLAN.md "Limits" has the reasoning): a recipe photo, or a
- * pasted recipe the built-in reader was unsure of, each use one. Only paid Plus has any.
- * Pasted text the built-in reader handles is free for everyone and never counted.
+ * AI reads (docs/STRIPE_PLAN.md "Limits" has the reasoning): a recipe photo, or a pasted
+ * recipe the built-in reader was unsure of, each use one. Only paid Plus has any, and it has
+ * two hard caps, both on UTC calendar periods: `limit` a month and `perDay` a day. Yearly
+ * subscribers get the same monthly cap. Pasted text the built-in reader handles is free for
+ * everyone and never counted.
  */
 export const AI_READ_LIMITS = {
-    free: { limit: 0, period: 'month' },
-    trial: { limit: 0, period: 'month' },
-    plus: { limit: 50, period: 'month' },
-} as const satisfies Record<Plan, { limit: number; period: 'month' }>;
+    free: { limit: 0, period: 'month', perDay: 0 },
+    trial: { limit: 0, period: 'month', perDay: 0 },
+    plus: { limit: 100, period: 'month', perDay: 20 },
+} as const satisfies Record<Plan, { limit: number; period: 'month'; perDay: number }>;
 /** @deprecated The same numbers as AI_READ_LIMITS, from when only photos were counted. */
 export const PHOTO_LIMITS = AI_READ_LIMITS;
+
+/** At most this many AI reads per account in one fixed window (a script, not a person cooking). */
+export const AI_BURST_LIMIT = { limit: 3, windowSeconds: 60 } as const;
+
+/**
+ * Photo checks (Amazon Rekognition) per account per UTC day. A photo the check refuses gives
+ * its AI read back, so this is what stops the same refused photo being sent all day.
+ */
+export const PHOTO_CHECKS_PER_DAY = 20;
+
+/**
+ * The usage we expect from one person cooking. Past it the owner gets one email (a month for
+ * the monthly level, a day for the daily one: lib/billing/heavy-use.ts). Nothing is blocked.
+ */
+export const AI_READ_RECOMMENDED = { month: 50, day: 10 } as const;
 
 /**
  * An `active` subscription whose period ended more than this long ago means we missed
@@ -204,13 +221,21 @@ export function has(entitlements: Pick<Entitlements, 'features'> | null | undefi
 
 // ---- AI read quota periods ----
 
-/** Months are UTC calendar months for everyone, so a counter means the same thing on every server. */
+/** Months and days are UTC for everyone, so a counter means the same thing on every server. */
 export function monthKey(now: Date): string {
     return now.toISOString().slice(0, 7);
 }
 
+export function dayKey(now: Date): string {
+    return now.toISOString().slice(0, 10);
+}
+
 export function nextMonthStart(now: Date): Date {
     return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+export function nextDayStart(now: Date): Date {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 }
 
 export interface AiReadAllowance {
@@ -221,6 +246,8 @@ export interface AiReadAllowance {
     counter: string;
     /** When the count starts again: 00:00 UTC on the 1st. */
     resetsAt: string;
+    /** The daily cap, its counter (USAGE#photo#plus#yyyy-mm-dd) and when it starts again (00:00 UTC). */
+    day: { limit: number; counter: string; resetsAt: string };
 }
 
 export function aiReadAllowance(entitlements: Pick<Entitlements, 'features'>, now: Date = new Date()): AiReadAllowance {
@@ -230,6 +257,11 @@ export function aiReadAllowance(entitlements: Pick<Entitlements, 'features'>, no
         period: 'month',
         counter: `plus#${monthKey(now)}`,
         resetsAt: nextMonthStart(now).toISOString(),
+        day: {
+            limit: allowed ? AI_READ_LIMITS.plus.perDay : 0,
+            counter: `plus#${dayKey(now)}`,
+            resetsAt: nextDayStart(now).toISOString(),
+        },
     };
 }
 

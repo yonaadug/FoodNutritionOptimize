@@ -5,11 +5,14 @@
  *
  *   Pasted text  The free built-in reader, for everyone. When it's sure, that's the answer
  *                and no account is even looked up. When it's unsure, paid Plus reads the
- *                text with AI (one AI read from the monthly allowance); everyone else gets
- *                the built-in read back with `aiNote` saying it may be incomplete and that
- *                Plus can read it with AI.
+ *                text with AI (one AI read from the month's and the day's allowance);
+ *                everyone else, and Plus at a cap, gets the built-in read back with `aiNote`
+ *                saying it may be incomplete and why AI didn't read it.
  *   Photo        AI only, so paid Plus only. Signed out is a 401 and free or trial a 403
- *                plus_required, both answered before the photo is read or prepared.
+ *                plus_required, both answered before the photo is read or prepared. Plus at
+ *                a cap is a 403 ai_quota (month) or a 429 ai_quota_daily, ai_burst or
+ *                photo_checks_daily (PHOTO_CHECKS_PER_DAY Rekognition calls a day), all
+ *                answered before the photo is read, checked or sent to a model.
  *
  * Nothing the client sends decides whether AI runs: only the session cookie and the
  * server-side entitlement record (lib/billing/ai-gate.ts) do. `deps.provider()` is called
@@ -18,15 +21,17 @@
 import { readJsonBody } from '@/lib/api';
 import { hasSessionCookie, type AccountDeps } from '@/lib/auth/handlers';
 import { logAiCall } from '@/lib/ai/cost';
-import { prepareImage } from '@/lib/ai/image';
+import { ImageError, prepareImage } from '@/lib/ai/image';
 import { AiError, type AiProvider, type RecipeInput } from '@/lib/ai/types';
 import type { openDatabase } from '@/lib/db';
 import { analyzeRecipeIn } from '@/lib/recipes/analyze';
 import { readTextBuiltin, type BuiltinRead } from '@/lib/recipes/builtin';
 import { MAX_TEXT_BODY_BYTES, parseTextBody, RequestError } from '@/lib/recipes/request';
 import type { ParseResponse } from '@/lib/recipes/types';
-import { checkAiAccess, PLUS_URL, reserveAiReadFor, type AiDenial } from './ai-gate';
-import { aiQuotaMessage } from './quota';
+import { EntitlementStore } from '@/lib/user-store/entitlements';
+import { checkAiAccess, PRICING_URL, reserveAiReadFor, type AiDenial } from './ai-gate';
+import { AI_BURST_LIMIT } from './entitlements';
+import { aiBurstMessage, aiDailyQuotaMessage, aiQuotaMessage, photoCheckMessage, reservePhotoCheck } from './quota';
 import type { AiReadNote } from './types';
 
 type Connection = ReturnType<typeof openDatabase>;
@@ -58,7 +63,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     Response.json(body, { status, headers: { ...NO_STORE, ...headers } });
 const failure = (status: number, code: string, message: string, details?: unknown, headers: Record<string, string> = {}) =>
     json(details === undefined ? { error: message, code } : { error: message, code, details }, status, headers);
-const deny = (d: AiDenial) => failure(d.status, d.code, d.message, d.details);
+const deny = (d: AiDenial) => failure(d.status, d.code, d.message, d.details, d.retryAfterSeconds ? { 'Retry-After': String(d.retryAfterSeconds) } : {});
 
 const tooLarge = (limit: number) => new RequestError(413, 'payload_too_large', `That photo is too large. The limit is ${Math.floor(limit / (1024 * 1024))} MB.`);
 
@@ -93,16 +98,20 @@ async function readImage(request: Request, limit: number): Promise<RecipeInput> 
 const UNSURE = 'Our free built-in reader wasn\'t sure about this recipe, so some ingredients may be missing or misread. Check them below.';
 
 /** Why an unsure pasted recipe was not read with AI, in words for the page. */
-export function aiNoteFor(reason: AiDenial | { code: 'ai_busy' }): AiReadNote {
+export function aiNoteFor(reason: AiDenial | { code: 'ai_busy' }, now: Date = new Date()): AiReadNote {
     switch (reason.code) {
         case 'sign_in_required':
-            return { code: reason.code, upgradeUrl: PLUS_URL, message: `${UNSURE} Plus can read tricky recipes like this with AI: sign in, then choose Plus.` };
+            return { code: reason.code, upgradeUrl: PRICING_URL, message: `${UNSURE} Plus can read tricky recipes like this with AI: sign in, then choose Plus.` };
         case 'plus_required':
             return reason.details?.plan === 'plus'
                 ? { code: reason.code, upgradeUrl: '/account', message: `${UNSURE} AI reads start again once your Plus subscription is active and paid again.` }
-                : { code: reason.code, upgradeUrl: PLUS_URL, message: `${UNSURE} Plus can read tricky recipes like this with AI.` };
+                : { code: reason.code, upgradeUrl: PRICING_URL, message: `${UNSURE} Plus can read tricky recipes like this with AI.` };
         case 'ai_quota':
             return { code: reason.code, message: `${UNSURE} ${reason.details?.usage ? aiQuotaMessage(reason.details.usage) : 'You\'ve used this month\'s AI reads.'}` };
+        case 'ai_quota_daily':
+            return { code: reason.code, message: `${UNSURE} ${reason.details?.usage ? aiDailyQuotaMessage(reason.details.usage, now) : 'You\'ve used today\'s AI reads.'}` };
+        case 'ai_burst':
+            return { code: reason.code, message: `${UNSURE} ${aiBurstMessage(AI_BURST_LIMIT.limit, reason.retryAfterSeconds ?? AI_BURST_LIMIT.windowSeconds)}` };
         case 'ai_busy':
             return { code: reason.code, message: `${UNSURE} Our AI reader is at capacity for today.` };
         default:
@@ -112,7 +121,7 @@ export function aiNoteFor(reason: AiDenial | { code: 'ai_busy' }): AiReadNote {
 
 async function builtinResponse(conn: Connection, builtin: BuiltinRead, note: AiReadNote | null, started: number): Promise<Response> {
     if (builtin.read.recipe.ingredients.length === 0) {
-        throw new RequestError(422, 'no_ingredients', note?.upgradeUrl === PLUS_URL
+        throw new RequestError(422, 'no_ingredients', note?.upgradeUrl === PRICING_URL
             ? 'We couldn\'t find any ingredients in that text. Put each ingredient on its own line, like "2 cups flour". Plus can read messier recipes with AI.'
             : 'We couldn\'t find any ingredients in that text. Put each ingredient on its own line, like "2 cups flour".');
     }
@@ -142,7 +151,10 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
     const accounts = async () => (hasSessionCookie(request) ? deps.accounts() : null);
 
     let release: (() => Promise<void>) | null = null;
+    let releaseCheck: (() => Promise<void>) | null = null;
+    let notice: Promise<unknown> | null = null;
     let done = false;
+    let checked = false;
     try {
         let input: RecipeInput;
         if (isImage) {
@@ -162,6 +174,16 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
             const read = await reserveAiReadFor(account!, access, now);
             if (!read.ok) return deny(read);
             release = read.release;
+            notice = read.notice;
+            // Every photo goes to the photo check (Rekognition) before any model: that's a call
+            // too, so it has its own daily cap, which a refused photo still counts against.
+            const check = await reservePhotoCheck(new EntitlementStore(account!.table), access.userId, now);
+            if (!check.ok) {
+                return failure(429, 'photo_checks_daily', photoCheckMessage(check.usage, now), { resetsAt: check.usage.resetsAt }, {
+                    'Retry-After': String(Math.max(1, Math.ceil((Date.parse(check.usage.resetsAt) - now.getTime()) / 1000))),
+                });
+            }
+            releaseCheck = check.release;
             input = await readImage(request, deps.maxUploadBytes);
         } else {
             const text = parseTextBody(await readJsonBody(request, MAX_TEXT_BODY_BYTES));
@@ -176,7 +198,7 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
             // Not paid Plus, or no reads left: the built-in read, with a note on why it wasn't AI.
             const fallBack = async (reason: AiDenial | { code: 'ai_busy' }) => {
                 const own = builtin ?? readTextBuiltin(deps.db(), text);
-                return builtinResponse(deps.db(), own, own.verdict.confident ? null : aiNoteFor(reason), started);
+                return builtinResponse(deps.db(), own, own.verdict.confident ? null : aiNoteFor(reason, now), started);
             };
             if (!access.ok) return await fallBack(access);
             if (!deps.rateLimit(request).allowed) return await fallBack({ code: 'ai_busy' });
@@ -184,6 +206,7 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
             const read = await reserveAiReadFor(account!, access, now);
             if (!read.ok) return await fallBack(read);
             release = read.release;
+            notice = read.notice;
             if (builtin) {
                 // Reasons are rule names only, never recipe text.
                 console.info(`[recipes] built-in reader unsure (${builtin.verdict.reasons.join(',')}); reading with AI`);
@@ -192,6 +215,8 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
         }
 
         const provider = deps.provider();
+        // From here a photo reaches the photo check, unless it can't be decoded (an ImageError, below).
+        checked = input.kind === 'image';
         const read = await provider.readRecipe(input, { signal: AbortSignal.timeout(deps.deadlineMs) });
         if (read.recipe.ingredients.length === 0) {
             throw new AiError('ai_not_food', 'We couldn\'t find any ingredients. Try another photo, or paste the recipe as text.');
@@ -209,9 +234,14 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
         // or a reply that wasn't a recipe. That call was paid for, so the read counts; otherwise
         // the same refused photo could be sent again and again for free.
         if (release && modelSaidNo(error)) done = true;
+        // A photo the check never saw (a bad upload, or one the image code couldn't decode) gives its check back.
+        if (error instanceof ImageError) checked = false;
         throw error;
     } finally {
         // Anything else that stopped the read (a bad upload, the model busy, slow or down) gives it back.
         if (release && !done) await release().catch(() => { /* best effort */ });
+        if (releaseCheck && !checked) await releaseCheck().catch(() => { /* best effort */ });
+        // The owner's heavy-use email, if this read set one off, ran alongside the model. It never throws.
+        if (notice) await notice;
     }
 }

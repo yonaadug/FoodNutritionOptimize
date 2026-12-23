@@ -103,6 +103,11 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
         assert.equal(readTextBuiltin(conn, UNSURE).verdict.confident, false);
     });
 
+    // Each request is a minute after the last, so the per-account burst cap (AI_BURST_LIMIT) only
+    // comes into play in the tests about it. Still the same UTC day and month as NOW.
+    let ticks = 0;
+    const clock = () => new Date(NOW.getTime() + ++ticks * 61_000);
+
     const depsWith = (s: ReturnType<typeof spy>, extra: Partial<RecipeReadDeps> = {}): RecipeReadDeps => ({
         db: () => conn,
         provider: s.getter,
@@ -112,7 +117,7 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
         overBudget: () => false,
         deadlineMs: 5_000,
         maxUploadBytes: 8 * 1024 * 1024,
-        now: () => NOW,
+        now: clock,
         ...extra,
     });
 
@@ -173,7 +178,7 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
                     assert.equal(res.status, 403);
                     assert.equal(json.code, 'plus_required');
                     assert.match(json.error, /Plus/);
-                    assert.ok(['/plus', '/account'].includes(json.details.upgradeUrl), json.details.upgradeUrl);
+                    assert.ok(['/pricing', '/account'].includes(json.details.upgradeUrl), json.details.upgradeUrl);
                 }
                 if (userId) assert.equal(await usage(userId), 0, 'nothing counted');
             });
@@ -199,7 +204,7 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
                 assert.match(json.aiNote.message, /may be missing or misread/);
                 assert.ok(['sign_in_required', 'plus_required'].includes(json.aiNote.code), json.aiNote.code);
                 if (['signed out', 'free', 'trial', 'Plus canceled', 'Plus unpaid'].includes(role)) {
-                    assert.equal(json.aiNote.upgradeUrl, '/plus');
+                    assert.equal(json.aiNote.upgradeUrl, '/pricing');
                     assert.match(json.aiNote.message, /Plus can read/);
                 } else {
                     // The plan still says Plus (grace, or a missed webhook), but the payment isn't settled.
@@ -278,7 +283,7 @@ describe('paid-only AI reads: POST /api/recipes/parse', { skip: !hasDb && 'nutri
         assert.equal(refused.status, 403);
         const body = await refused.json();
         assert.equal(body.code, 'ai_quota');
-        assert.match(body.error, /^You've used your 50 AI reads this month\. You get 50 more on December 1\.$/);
+        assert.equal(body.error, `You've used your ${AI_READ_LIMITS.plus.limit} AI reads this month. You get ${AI_READ_LIMITS.plus.limit} more on December 1.`);
         assert.equal(body.details.usage.remaining, 0);
 
         const text = await (await readRecipeRequest(textRequest(cookie, { text: UNSURE }), depsWith(s))).json();

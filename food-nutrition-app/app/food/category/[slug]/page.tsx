@@ -3,12 +3,32 @@ import IntentLink from '@/components/ui/IntentLink';
 import { notFound } from 'next/navigation';
 import { getCategories, getFoodsInCategory } from '@/lib/db';
 import FoodResultRow from '@/components/explore/FoodResultRow';
+import { FOOD_MOLECULES, moleculesFor, PageDecor } from '@/components/decor';
+import Breadcrumb from '@/components/food/Breadcrumb';
+import PageContainer from '@/components/shell/PageContainer';
+import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
 
 const PAGE_SIZE = 40;
 
 async function findCategory(slug: string) {
     return (await getCategories()).find(c => c.slug === slug) ?? null;
+}
+
+/** What a category's foods are known for, to put the relevant molecule drawings first. */
+const CATEGORY_NUTRIENTS: [RegExp, string[]][] = [
+    [/fish|shellfish/i, ['vitamin_d_ug', 'niacin_mg']],
+    [/vegetable|legume/i, ['folate_ug', 'vitamin_a_ug', 'vitamin_c_mg']],
+    [/fruit/i, ['vitamin_c_mg', 'vitamin_a_ug']],
+    [/dairy|egg/i, ['riboflavin_mg', 'vitamin_d_ug', 'vitamin_a_ug']],
+    [/beef|pork|poultry|lamb|veal|game|sausage/i, ['niacin_mg', 'vitamin_b6_mg', 'riboflavin_mg']],
+    [/cereal|grain|baked/i, ['niacin_mg', 'folate_ug', 'riboflavin_mg']],
+    [/nut|seed/i, ['vitamin_b6_mg', 'folate_ug']],
+];
+
+function categoryMolecules(category: string) {
+    const keys = CATEGORY_NUTRIENTS.find(([re]) => re.test(category))?.[1] ?? [];
+    return moleculesFor(keys, 4, FOOD_MOLECULES);
 }
 
 function pageParam(v: string | string[] | undefined): number {
@@ -37,34 +57,29 @@ export default async function CategoryPage({ params, searchParams }: PageProps<'
     const href = (p: number) => `/food/category/${slug}${p > 1 ? `?page=${p}` : ''}`;
 
     return (
-        <main className="container food-page">
-            <nav aria-label="Breadcrumb" className="breadcrumb">
-                <ol>
-                    <li><IntentLink href="/">Foods</IntentLink></li>
-                    <li><IntentLink href="/food/category">Categories</IntentLink></li>
-                    <li aria-current="page">{cat.category}</li>
-                </ol>
-            </nav>
-            <header className="food-head">
-                <h1>{cat.category}</h1>
-                <p className="small secondary">{result.total.toLocaleString('en-US')} foods, USDA&apos;s newest measurements first.{result.totalPages > 1 && ` Page ${result.page} of ${result.totalPages}.`}</p>
+        <PageContainer className="flex flex-col gap-6 pt-10 pb-16 md:pt-14">
+            <PageDecor vine="right" molecules={categoryMolecules(cat.category)} />
+            <Breadcrumb items={[{ label: 'Foods', href: '/' }, { label: 'Categories', href: '/food/category' }, { label: cat.category }]} />
+            <header className="flex flex-col gap-2">
+                <h1 className="leading-[1.05] [overflow-wrap:anywhere]">{cat.category}</h1>
+                <p className="text-[17px] text-muted-foreground">{result.total.toLocaleString('en-US')} foods, USDA&apos;s newest measurements first.{result.totalPages > 1 && ` Page ${result.page} of ${result.totalPages}.`}</p>
             </header>
-            <section className="panel" aria-label={`Foods in ${cat.category}`}>
-                <ul className="result-list">
+            <section className="flex flex-col gap-5" aria-label={`Foods in ${cat.category}`}>
+                <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
                     {result.foods.map(f => <FoodResultRow key={f.id} food={f} />)}
                 </ul>
                 {result.totalPages > 1 && (
-                    <nav className="pager" aria-label="Pages">
+                    <nav className="flex items-center justify-between gap-3 border-t border-border pt-5" aria-label="Pages">
                         {result.page > 1
-                            ? <IntentLink href={href(result.page - 1)} className="btn btn-secondary" rel="prev"><Icon name="arrowLeft" size={15} /> Previous</IntentLink>
+                            ? <Button asChild variant="outline"><IntentLink href={href(result.page - 1)} rel="prev"><Icon name="arrowLeft" size={15} /> Previous</IntentLink></Button>
                             : <span />}
-                        <span className="small muted tabular">Page {result.page} of {result.totalPages}</span>
+                        <span className="text-sm text-subtle-foreground tabular-nums">Page {result.page} of {result.totalPages}</span>
                         {result.page < result.totalPages
-                            ? <IntentLink href={href(result.page + 1)} className="btn btn-secondary" rel="next">Next <Icon name="arrowRight" size={15} /></IntentLink>
+                            ? <Button asChild variant="outline"><IntentLink href={href(result.page + 1)} rel="next">Next <Icon name="arrowRight" size={15} /></IntentLink></Button>
                             : <span />}
                     </nav>
                 )}
             </section>
-        </main>
+        </PageContainer>
     );
 }

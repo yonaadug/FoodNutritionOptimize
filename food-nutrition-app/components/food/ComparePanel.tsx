@@ -10,6 +10,13 @@ import { fetchGroupedSearch } from '@/hooks/useFoodSearch';
 import { shortFoodName, splitFoodName } from '@/components/planner/nutrients';
 import { MostCommonNote } from '@/components/explore/FoodGroupRow';
 import { foodForType } from '@/components/foods/FoodGroupRow';
+import { ADD_BUTTON } from '@/components/foods/FoodRow';
+import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import TypePicker, { TypesToggle } from '@/components/foods/TypePicker';
 
 const MAX_OTHERS = 3;
@@ -54,29 +61,29 @@ export default function ComparePanel({ food, suggestions, onClose, anchor }: { f
         : [];
 
     return (
-        <div className="stack-lg" id="compare-area">
-            <section className="panel" aria-labelledby={`${searchId}-title`}>
-                <h2 className="panel-title" id={`${searchId}-title`}>Compare {shortFoodName(food.description)} with…</h2>
-                <p className="panel-sub">Choose up to {MAX_OTHERS} foods.</p>
+        <div className="flex flex-col gap-6" id="compare-area">
+            <section className={cn(cardVariants(), 'gap-0 px-5 py-6 sm:px-6')} aria-labelledby={`${searchId}-title`}>
+                <h2 className="text-2xl" id={`${searchId}-title`}>Compare {shortFoodName(food.description)} with…</h2>
+                <p className="mt-1 text-[15px] text-muted-foreground">Choose up to {MAX_OTHERS} foods.</p>
                 {suggestions.length > 0 && (
-                    <ul className="chip-list" style={{ marginTop: 12 }} aria-label="Suggested foods">
+                    <ul className="m-0 mt-3.5 flex list-none flex-wrap gap-2 p-0" aria-label="Suggested foods">
                         {suggestions.map(f => (
-                            <li key={f.id}>
-                                <button type="button" className="chip chip-btn compare-chip" aria-pressed={isOn(f)}
+                            <li key={f.id} className="max-w-full">
+                                <Chip className={COMPARE_CHIP} aria-pressed={isOn(f)}
                                     disabled={!isOn(f) && full} onClick={() => toggle(f)} title={f.description}>
-                                    <Icon name={isOn(f) ? 'check' : 'plus'} size={13} /> {foodShort(f)}
-                                </button>
+                                    <Icon name={isOn(f) ? 'check' : 'plus'} size={13} /> <span className="truncate">{foodShort(f)}</span>
+                                </Chip>
                             </li>
                         ))}
                     </ul>
                 )}
-                <div className="field" style={{ marginTop: 14, maxWidth: 460 }}>
-                    <label className="field-label" htmlFor={searchId}>Or search for another food</label>
-                    <input id={searchId} className="input" type="search" autoComplete="off" placeholder="e.g. tofu, chicken thigh"
+                <div className="mt-4 flex max-w-[460px] flex-col gap-1.5">
+                    <Label htmlFor={searchId}>Or search for another food</Label>
+                    <Input id={searchId} type="search" autoComplete="off" placeholder="e.g. tofu, chicken thigh"
                         value={query} onChange={e => setQuery(e.target.value)} />
                 </div>
                 {results.length > 0 && (
-                    <ul className="compare-results" aria-label="Foods found">
+                    <ul className="m-0 mt-2.5 max-w-[620px] list-none p-0" aria-label="Foods found">
                         {results.map(g => (
                             <CompareResult key={g.key} group={g} query={trimmed} pageFoodId={food.id} full={full}
                                 isOn={isOnId} onToggle={toggle} />
@@ -84,15 +91,15 @@ export default function ComparePanel({ food, suggestions, onClose, anchor }: { f
                     </ul>
                 )}
                 {active && found.q === trimmed && results.length === 0 && (
-                    <p className="small muted" style={{ marginTop: 10 }}>No foods match &ldquo;{trimmed}&rdquo;.</p>
+                    <p className="mt-2.5 text-sm text-subtle-foreground">No foods match &ldquo;{trimmed}&rdquo;.</p>
                 )}
                 {others.some(o => !suggestions.some(s => s.id === o.id)) && (
-                    <ul className="chip-list" style={{ marginTop: 12 }} aria-label="Also in the comparison">
+                    <ul className="m-0 mt-3.5 flex list-none flex-wrap gap-2 p-0" aria-label="Also in the comparison">
                         {others.filter(o => !suggestions.some(s => s.id === o.id)).map(f => (
-                            <li key={f.id}>
-                                <button type="button" className="chip chip-btn compare-chip" aria-pressed="true" onClick={() => toggle(f)} title={`Remove ${f.description}`}>
-                                    <Icon name="x" size={13} /> {foodShort(f)}
-                                </button>
+                            <li key={f.id} className="max-w-full">
+                                <Chip className={COMPARE_CHIP} aria-pressed="true" onClick={() => toggle(f)} title={`Remove ${f.description}`}>
+                                    <Icon name="x" size={13} /> <span className="truncate">{foodShort(f)}</span>
+                                </Chip>
                             </li>
                         ))}
                     </ul>
@@ -102,6 +109,10 @@ export default function ComparePanel({ food, suggestions, onClose, anchor }: { f
         </div>
     );
 }
+
+/** A suggestion chip: a food's long name may need the whole width. */
+const COMPARE_CHIP = 'max-w-full';
+
 
 interface CompareResultProps {
     group: FoodGroupResult;
@@ -132,32 +143,36 @@ function CompareResult({ group, query, pageFoodId, full, isOn, onToggle }: Compa
         toggleRef.current?.focus();
     };
     return (
-        <li className="compare-result">
-            <div className="compare-result-row">
-                <span className="food-name-line" title={f.description}>
-                    {multi ? <><span className="food-name">{group.name}</span><MostCommonNote group={group} /></> : foodShort(f)}
+        <li className="border-b border-border py-2.5 text-[15px] last:border-b-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="line-clamp-2 min-w-0 flex-[1_1_14rem]" title={f.description}>
+                    {multi ? <><span className="font-bold">{group.name}</span><MostCommonNote group={group} /></> : foodShort(f)}
                 </span>
-                {multi && (
-                    <TypesToggle ref={toggleRef} name={group.name} count={group.count} open={open} controls={pickerId}
-                        added={addedTypes} onClick={() => (open ? close() : setOpen(true))} />
-                )}
-                {!self && (
-                    <button type="button" className="btn-add" aria-pressed={on} disabled={!on && full}
-                        aria-label={`${on ? 'Remove' : 'Add'} ${f.description}${multi ? ' (most common type)' : ''} ${on ? 'from' : 'to'} the comparison`}
-                        onClick={() => onToggle(f)}>
-                        {on ? <><Icon name="check" size={14} /> Added</> : <><Icon name="plus" size={14} /> Add</>}
-                    </button>
-                )}
+                <span className="flex items-center gap-2">
+                    {multi && (
+                        <TypesToggle ref={toggleRef} name={group.name} count={group.count} open={open} controls={pickerId}
+                            added={addedTypes} onClick={() => (open ? close() : setOpen(true))} />
+                    )}
+                    {!self && (
+                        <Button type="button" variant="outline" className={ADD_BUTTON} aria-pressed={on} disabled={!on && full}
+                            aria-label={`${on ? 'Remove' : 'Add'} ${f.description}${multi ? ' (most common type)' : ''} ${on ? 'from' : 'to'} the comparison`}
+                            onClick={() => onToggle(f)}>
+                            {on ? <><Icon name="check" size={14} /> Added</> : <><Icon name="plus" size={14} /> Add</>}
+                        </Button>
+                    )}
+                </span>
             </div>
             {open && (
-                <TypePicker id={pickerId} name={group.name} count={group.count} types={group.types}
-                    more={{ query, groupKey: group.key }} onClose={close}
-                    mode={{
-                        kind: 'toggle', target: 'the comparison', currentId: pageFoodId,
-                        isOn: t => isOn(t.id),
-                        isDisabled: () => full,
-                        onToggle: async t => onToggle(await foodForType(group, t)),
-                    }} />
+                <div className="mt-2">
+                    <TypePicker id={pickerId} name={group.name} count={group.count} types={group.types}
+                        more={{ query, groupKey: group.key }} onClose={close}
+                        mode={{
+                            kind: 'toggle', target: 'the comparison', currentId: pageFoodId,
+                            isOn: t => isOn(t.id),
+                            isDisabled: () => full,
+                            onToggle: async t => onToggle(await foodForType(group, t)),
+                        }} />
+                </div>
             )}
         </li>
     );

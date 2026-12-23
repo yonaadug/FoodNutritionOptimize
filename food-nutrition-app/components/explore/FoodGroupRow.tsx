@@ -5,12 +5,13 @@ import IntentLink from '@/components/ui/IntentLink';
 import type { FoodGroupResult } from '@/lib/food-groups';
 import { foodPath } from '@/lib/food-page';
 import TypePicker, { TypesToggle } from '@/components/foods/TypePicker';
-import FoodResultRow, { ResultBody } from './FoodResultRow';
+import { cn } from '@/lib/utils';
+import FoodResultRow, { RESULT_CARD, RESULT_LINK, ResultBody } from './FoodResultRow';
 
 /** The "most common: Atlantic · wild caught · raw" line under a group's name. */
 export function MostCommonNote({ group }: { group: FoodGroupResult }) {
     const label = group.types.find(t => t.mostCommon)?.label;
-    return label ? <span className="food-detail"> · most common: {label}</span> : null;
+    return label ? <span className="font-normal text-subtle-foreground"> · most common: {label}</span> : null;
 }
 
 /**
@@ -30,21 +31,25 @@ export default function FoodGroupRow({ group, query, onOpen }: { group: FoodGrou
     };
 
     return (
-        <li className="result-item result-group" data-open={open || undefined}>
-            <div className="result-group-head">
-                <IntentLink href={foodPath(group.food)} className="result-link" onClick={onOpen}>
+        <li className={cn(RESULT_CARD, 'has-[[data-result-link]:hover]:border-primary/40', open && 'border-primary/40')} data-open={open || undefined}>
+            <div className="flex flex-col sm:flex-row sm:items-center">
+                <IntentLink href={foodPath(group.food)} className={cn(RESULT_LINK, 'flex-1 max-sm:pb-3 sm:pr-3')} data-result-link="" onClick={onOpen}>
                     <ResultBody food={group.food} name={<>
-                        <span className="food-name">{group.name}</span>
+                        <span className="font-heading text-[22px] font-semibold transition-colors group-hover/result:text-primary">{group.name}</span>
                         <MostCommonNote group={group} />
                     </>} />
                 </IntentLink>
-                <TypesToggle ref={toggleRef} name={group.name} count={group.count} open={open} controls={pickerId}
-                    onClick={() => (open ? close() : setOpen(true))} />
+                <div className="px-5 pb-5 sm:py-5 sm:pr-6 sm:pl-0">
+                    <TypesToggle ref={toggleRef} name={group.name} count={group.count} open={open} controls={pickerId}
+                        onClick={() => (open ? close() : setOpen(true))} />
+                </div>
             </div>
             {open && (
-                <TypePicker id={pickerId} name={group.name} count={group.count} types={group.types}
-                    more={{ query, groupKey: group.key }} onClose={close}
-                    mode={{ kind: 'link', href: t => foodPath(t), onOpen }} />
+                <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+                    <TypePicker id={pickerId} name={group.name} count={group.count} types={group.types}
+                        more={{ query, groupKey: group.key }} onClose={close}
+                        mode={{ kind: 'link', href: t => foodPath(t), onOpen }} />
+                </div>
             )}
         </li>
     );

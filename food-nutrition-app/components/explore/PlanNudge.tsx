@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import IntentLink from '@/components/ui/IntentLink';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/ui/Icon';
+import { Button } from '@/components/ui/button';
 import { usePlannerState } from '@/hooks/usePlannerState';
 
 const LEGACY_HASH = /^#(foods|goals|plan)$/;
@@ -27,11 +28,13 @@ export default function PlanNudge() {
     const state = usePlannerState();
     const count = state.foods.length + state.fixedFoods.length;
     return (
-        <IntentLink href="/plan" className="plan-link">
-            {count > 0
-                ? <>Continue your plan ({count} {count === 1 ? 'food' : 'foods'})</>
-                : <>Plan a day</>}
-            <Icon name="arrowRight" size={15} />
-        </IntentLink>
+        <Button asChild variant="outline">
+            <IntentLink href="/plan">
+                {count > 0
+                    ? <>Continue your plan ({count} {count === 1 ? 'food' : 'foods'})</>
+                    : <>Plan a day</>}
+                <Icon name="arrowRight" size={15} />
+            </IntentLink>
+        </Button>
     );
 }

@@ -5,9 +5,16 @@ import { useSearchParams } from 'next/navigation';
 import type { FoodGroupResult } from '@/lib/food-groups';
 import { RecentCache } from '@/lib/navigation-ux';
 import Icon from '@/components/ui/Icon';
-import { FoodRowSkeleton } from '@/components/foods/FoodRow';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/foods/TypePicker';
 import { appendGroups, fetchGroupedSearch } from '@/hooks/useFoodSearch';
 import FoodGroupRow from './FoodGroupRow';
+import { ResultCardSkeleton } from './FoodResultRow';
 import { recentSearches, useRecentSearches } from './useRecentSearches';
 
 const PAGE_SIZE = 20;
@@ -46,6 +53,10 @@ interface FoodSearchProps {
     /** Results already rendered on the server for /?q=... */
     initial: InitialSearch | null;
     foodCount: number;
+    /** The hero above the search box: eyebrow, the page's <h1 id={headingId}>, lede. */
+    hero: React.ReactNode;
+    /** The id of the <h1> in `hero`, which names the hero section. */
+    headingId: string;
     /** Browse sections, shown until the visitor starts searching. */
     children: React.ReactNode;
 }
@@ -56,7 +67,7 @@ interface FoodSearchProps {
  * be shared. Results are real links: Tab works, and the arrow keys move between
  * the box and the results. Without JavaScript the form still submits to /?q=.
  */
-export default function FoodSearch({ initial, foodCount, children }: FoodSearchProps) {
+export default function FoodSearch({ initial, foodCount, hero, headingId, children }: FoodSearchProps) {
     // Back to /?q=salmon renders the page the router cached for this entry, which can be the
     // bare home page (the query was added to the address as you typed), so the address wins.
     const addressQuery = (useSearchParams().get('q') ?? '').trim().slice(0, 200);
@@ -145,7 +156,7 @@ export default function FoodSearch({ initial, foodCount, children }: FoodSearchP
     const remember = () => { if (active) recentSearches.add(trimmed); };
 
     const focusResult = (index: number) => {
-        const links = listRef.current?.querySelectorAll<HTMLAnchorElement>('a.result-link');
+        const links = listRef.current?.querySelectorAll<HTMLAnchorElement>('a[data-result-link]');
         if (!links || links.length === 0) return;
         links[Math.max(0, Math.min(index, links.length - 1))].focus();
     };
@@ -162,8 +173,8 @@ export default function FoodSearch({ initial, foodCount, children }: FoodSearchP
 
     const onListKey = (e: React.KeyboardEvent<HTMLUListElement>) => {
         // A type picker handles its own keys.
-        if ((e.target as HTMLElement).closest('.type-picker')) return;
-        const links = Array.from(listRef.current?.querySelectorAll<HTMLAnchorElement>('a.result-link') ?? []);
+        if ((e.target as HTMLElement).closest('[data-type-picker]')) return;
+        const links = Array.from(listRef.current?.querySelectorAll<HTMLAnchorElement>('a[data-result-link]') ?? []);
         const at = links.indexOf(document.activeElement as HTMLAnchorElement);
         if (at < 0) return;
         if (e.key === 'ArrowDown') {
@@ -184,100 +195,119 @@ export default function FoodSearch({ initial, foodCount, children }: FoodSearchP
                 : current?.total ? `${current.total.toLocaleString('en-US')} ${current.total === 1 ? 'food matches' : 'foods match'} “${trimmed}”${current.entries > current.total ? ` (${current.entries.toLocaleString('en-US')} USDA entries)` : ''}`
                     : '';
 
+
+    const clear = () => { setQuery(''); inputRef.current?.focus(); };
+
     return (
         <>
-            <form role="search" action="/" method="get" className="search-box search-box-hero"
-                onSubmit={e => { e.preventDefault(); remember(); }}>
-                <label htmlFor={inputId} className="sr-only">Search foods</label>
-                <span className="search-icon"><Icon name="search" size={20} /></span>
-                <input
-                    ref={inputRef}
-                    id={inputId}
-                    name="q"
-                    className="input"
-                    type="search"
-                    inputMode="search"
-                    enterKeyHint="search"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    maxLength={200}
-                    placeholder={foodCount ? `Search ${foodCount.toLocaleString('en-US')} foods…` : 'Search foods…'}
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                    onKeyDown={onInputKey}
-                    aria-describedby={statusId}
-                />
-                {query && (
-                    <button type="button" className="icon-btn icon-btn-sm search-clear" aria-label="Clear search"
-                        onClick={() => { setQuery(''); inputRef.current?.focus(); }}>
-                        <Icon name="x" size={16} />
-                    </button>
+            <section className="flex flex-col items-center gap-[18px] text-center" aria-labelledby={headingId}>
+                {hero}
+                <form role="search" action="/" method="get" className="mt-3.5 flex w-full flex-wrap gap-2.5"
+                    onSubmit={e => { e.preventDefault(); remember(); }}>
+                    <label htmlFor={inputId} className="sr-only">Search foods</label>
+                    <div className="relative min-w-0 flex-[1_1_280px]">
+                        <Input
+                            ref={inputRef}
+                            id={inputId}
+                            name="q"
+                            className="h-14 rounded-full px-5 pr-14 text-lg shadow-card"
+                            type="search"
+                            inputMode="search"
+                            enterKeyHint="search"
+                            autoComplete="off"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            maxLength={200}
+                            placeholder={foodCount ? `Search ${foodCount.toLocaleString('en-US')} foods…` : 'Search foods…'}
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                            onKeyDown={onInputKey}
+                            aria-describedby={statusId}
+                        />
+                        {query && (
+                            <Button type="button" variant="ghost" size="icon" className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground"
+                                aria-label="Clear search" onClick={clear}>
+                                <Icon name="x" size={18} />
+                            </Button>
+                        )}
+                    </div>
+                    <Button type="submit" size="lg" className="max-sm:flex-1">
+                        <Icon name="search" size={18} /> Search
+                    </Button>
+                </form>
+
+                {!active && recents.length > 0 && (
+                    <section className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2" aria-label="Recent searches">
+                        <span className="text-sm text-muted-foreground">Recent:</span>
+                        {recents.map(r => (
+                            <span key={r} className="inline-flex items-center">
+                                <Chip variant="neutral" className="rounded-r-none pr-2.5" onClick={() => { setQuery(r); inputRef.current?.focus(); }}>
+                                    <Icon name="clock" size={14} /> {r}
+                                </Chip>
+                                <button type="button"
+                                    className="relative inline-flex h-10 w-9 items-center justify-center rounded-r-full border-l border-background bg-chip text-subtle-foreground transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-danger focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                                    aria-label={`Remove ${r} from recent searches`} onClick={() => recentSearches.remove(r)}>
+                                    <Icon name="x" size={13} />
+                                </button>
+                            </span>
+                        ))}
+                        <Button type="button" variant="ghost" size="sm" className="h-10" onClick={() => recentSearches.clear()}>Clear</Button>
+                    </section>
                 )}
-            </form>
+            </section>
 
-            <div className="search-status small muted" id={statusId} aria-live="polite">
-                {status}
-                {active && !!current?.groups.length && <span className="search-hint"> · Press ↓ to move through results</span>}
-            </div>
+            <div className="flex flex-col gap-3.5">
+                <p className="font-heading text-[22px] leading-snug font-normal text-heading-soft" id={statusId} aria-live="polite">
+                    {status}
+                    {active && !!current?.groups.length && (
+                        <span className="hidden font-sans text-sm text-subtle-foreground [@media(hover:hover)_and_(min-width:720px)]:inline"> · Press ↓ to move through results</span>
+                    )}
+                </p>
 
-            {!active && recents.length > 0 && (
-                <section className="recent-searches" aria-label="Recent searches">
-                    <span className="small secondary">Recent:</span>
-                    {recents.map(r => (
-                        <span key={r} className="recent-chip">
-                            <button type="button" className="chip chip-btn" onClick={() => { setQuery(r); inputRef.current?.focus(); }}>
-                                <Icon name="clock" size={13} /> {r}
-                            </button>
-                            <button type="button" className="recent-remove" aria-label={`Remove ${r} from recent searches`} onClick={() => recentSearches.remove(r)}>
-                                <Icon name="x" size={12} />
-                            </button>
-                        </span>
-                    ))}
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => recentSearches.clear()}>Clear</button>
-                </section>
-            )}
+                {active ? (
+                    <section className="search-results m-0 flex flex-col gap-3.5 rounded-none border-0 bg-transparent p-0 shadow-none" aria-label="Search results" aria-busy={loading}>
+                        {loading && <ResultCardSkeleton count={5} />}
 
-            {active ? (
-                <section className="search-results" aria-label="Search results" aria-busy={loading}>
-                    {loading && <FoodRowSkeleton count={5} />}
+                        {current?.error && (
+                            <Alert variant="destructive" role="alert">
+                                <Icon name="alert" />
+                                <AlertTitle>Search isn&apos;t working right now.</AlertTitle>
+                                <AlertDescription>
+                                    <p>{current.error}</p>
+                                    <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setNonce(n => n + 1)}>
+                                        <Icon name="refresh" size={14} /> Try again
+                                    </Button>
+                                </AlertDescription>
+                            </Alert>
+                        )}
 
-                    {current?.error && (
-                        <div className="callout callout-danger" role="alert">
-                            <span className="callout-icon"><Icon name="alert" /></span>
-                            <div className="stack" style={{ gap: 8 }}>
-                                <span><span className="callout-title">Search isn&apos;t working right now.</span> {current.error}</span>
-                                <div><button type="button" className="btn btn-secondary btn-sm" onClick={() => setNonce(n => n + 1)}><Icon name="refresh" size={14} /> Try again</button></div>
+                        {current && !current.error && current.groups.length === 0 && (
+                            <Card className="py-0">
+                                <EmptyState
+                                    icon={<Icon name="search" />}
+                                    title={<>No foods match &ldquo;{trimmed}&rdquo;</>}
+                                    description={<>Try a simpler word (&ldquo;bean&rdquo; instead of &ldquo;black beans canned&rdquo;) or check the spelling.</>}
+                                    action={<Button type="button" variant="outline" onClick={clear}>Browse foods instead</Button>}
+                                />
+                            </Card>
+                        )}
+
+                        {!!current?.groups.length && (
+                            <ul className="m-0 flex list-none flex-col gap-3.5 p-0" ref={listRef} onKeyDown={onListKey}>
+                                {current.groups.map(g => <FoodGroupRow key={g.key} group={g} query={trimmed} onOpen={remember} />)}
+                            </ul>
+                        )}
+
+                        {!!current && current.page < current.totalPages && (
+                            <div className="flex justify-center pt-2">
+                                <Button type="button" variant="outline" onClick={loadMore} disabled={loadingMore}>
+                                    {loadingMore ? <><Spinner /> Loading…</> : `Show more (${(current.total - current.groups.length).toLocaleString('en-US')} left)`}
+                                </Button>
                             </div>
-                        </div>
-                    )}
-
-                    {current && !current.error && current.groups.length === 0 && (
-                        <div className="empty-state">
-                            <div className="empty-icon"><Icon name="search" /></div>
-                            <h2>No foods match &ldquo;{trimmed}&rdquo;</h2>
-                            <p className="small">Try a simpler word (&ldquo;bean&rdquo; instead of &ldquo;black beans canned&rdquo;) or check the spelling.</p>
-                            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 12 }} onClick={() => { setQuery(''); inputRef.current?.focus(); }}>
-                                Browse foods instead
-                            </button>
-                        </div>
-                    )}
-
-                    {!!current?.groups.length && (
-                        <ul className="result-list" ref={listRef} onKeyDown={onListKey}>
-                            {current.groups.map(g => <FoodGroupRow key={g.key} group={g} query={trimmed} onOpen={remember} />)}
-                        </ul>
-                    )}
-
-                    {!!current && current.page < current.totalPages && (
-                        <div className="list-footer">
-                            <button type="button" className="btn btn-secondary" onClick={loadMore} disabled={loadingMore}>
-                                {loadingMore ? <><span className="spinner" /> Loading…</> : `Show more (${(current.total - current.groups.length).toLocaleString('en-US')} left)`}
-                            </button>
-                        </div>
-                    )}
-                </section>
-            ) : children}
+                        )}
+                    </section>
+                ) : children}
+            </div>
         </>
     );
 }

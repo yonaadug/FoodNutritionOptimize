@@ -13,7 +13,14 @@ import {
 import { FALLBACK_GRAMS, type MassUnit } from '@/lib/serving-scale';
 import NutritionLabel from './NutritionLabel';
 import Icon from '@/components/ui/Icon';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select';
 import { shortFoodName, splitFoodName } from '@/components/planner/nutrients';
+import { cn } from '@/lib/utils';
 
 interface ComparisonViewProps {
     foods: Food[];
@@ -64,63 +71,64 @@ export default function ComparisonView({ foods, onClose, anchor }: ComparisonVie
     const nameOf = (id: number) => shortFoodName(foods.find(f => f.id === id)?.description ?? '');
 
     return (
-        <section className="panel fade-in" aria-labelledby={titleId} id="compare">
-            <div className="panel-header">
-                <div style={{ flex: 1 }}>
-                    <h2 className="panel-title" id={titleId}>Compare nutrition labels</h2>
-                    <p className="panel-sub">Every label is scaled from USDA&apos;s values per 100 g. Scroll sideways to see every food.</p>
+        <section className={cn(cardVariants(), 'min-w-0 gap-4 px-5 py-6 sm:px-6')} aria-labelledby={titleId} id="compare">
+            <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                    <h2 className="text-2xl" id={titleId}>Compare nutrition labels</h2>
+                    <p className="mt-1 text-[15px] text-muted-foreground">Every label is scaled from USDA&apos;s values per 100 g. Scroll sideways to see every food.</p>
                 </div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}><Icon name="x" size={15} /> Close</button>
+                <Button type="button" variant="ghost" className="-mt-1 -mr-2" onClick={onClose}><Icon name="x" size={15} /> Close</Button>
             </div>
             {foods.length === 0 ? (
-                <p className="muted">Add some foods to compare them here.</p>
+                <p className="text-subtle-foreground">Add some foods to compare them here.</p>
             ) : (
                 <>
-                    <div className="compare-basis" data-testid="compare-basis">
-                        <div className="field compare-basis-field">
-                            <label className="field-label" htmlFor={basisId}>Compare at</label>
-                            <select id={basisId} className="select" value={choiceOfBasis(active)} onChange={e => chooseBasis(e.target.value)} aria-describedby={statusId}>
-                                <optgroup label="Same weight for every food">
-                                    {choices.filter(c => c.group === 'weight').map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                                </optgroup>
+                    <div className="flex flex-wrap items-start gap-3" data-testid="compare-basis">
+                        <div className="flex max-w-[380px] min-w-0 flex-[1_1_260px] flex-col gap-1.5">
+                            <Label htmlFor={basisId}>Compare at</Label>
+                            <NativeSelect id={basisId} wrapperClassName="w-full" value={choiceOfBasis(active)} onChange={e => chooseBasis(e.target.value)} aria-describedby={statusId}>
+                                <NativeSelectOptGroup label="Same weight for every food">
+                                    {choices.filter(c => c.group === 'weight').map(c => <NativeSelectOption key={c.value} value={c.value}>{c.label}</NativeSelectOption>)}
+                                </NativeSelectOptGroup>
                                 {choices.some(c => c.group === 'food') && (
-                                    <optgroup label="Every food at one food’s serving">
-                                        {choices.filter(c => c.group === 'food').map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                                    </optgroup>
+                                    <NativeSelectOptGroup label="Every food at one food’s serving">
+                                        {choices.filter(c => c.group === 'food').map(c => <NativeSelectOption key={c.value} value={c.value}>{c.label}</NativeSelectOption>)}
+                                    </NativeSelectOptGroup>
                                 )}
-                                <optgroup label="Other">
-                                    {choices.filter(c => c.group === 'other').map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                                </optgroup>
-                            </select>
+                                <NativeSelectOptGroup label="Other">
+                                    {choices.filter(c => c.group === 'other').map(c => <NativeSelectOption key={c.value} value={c.value}>{c.label}</NativeSelectOption>)}
+                                </NativeSelectOptGroup>
+                            </NativeSelect>
                         </div>
                         {active.kind === 'custom' && (
-                            <CustomAmount text={customBasis.text} unit={customBasis.unit} onChange={setCustom}
+                            <CustomAmount text={customBasis.text} unit={customBasis.unit} onChange={setCustom} className="flex-[1_1_200px]"
                                 label="Amount for every food" fallbackNote={`Showing ${FALLBACK_GRAMS} g for now.`} />
                         )}
                     </div>
-                    <div id={statusId} role="status" className="compare-status" data-testid="compare-status" data-same={comparison.sameWeight}>
+                    <div id={statusId} role="status" className="empty:hidden" data-testid="compare-status" data-same={comparison.sameWeight}>
                         {foods.length > 1 && comparison.sameWeight ? (
-                            <p className="small compare-same"><Icon name="check" size={14} /> All {foods.length} labels show {comparison.basisLabel ?? comparison.servings[0].label}, so you can compare them directly.</p>
+                            <p className="flex items-center gap-1.5 text-sm text-success"><Icon name="check" size={14} /> All {foods.length} labels show {comparison.basisLabel ?? comparison.servings[0].label}, so you can compare them directly.</p>
                         ) : foods.length > 1 ? (
-                            <div className="callout callout-warn compare-mismatch">
-                                <span className="callout-icon"><Icon name="alert" size={16} /></span>
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                    <p className="small"><span className="callout-title">Not the same weight.</span>{' '}
+                            <Alert variant="warning">
+                                <Icon name="alert" size={16} />
+                                <AlertDescription className="text-foreground">
+                                    <p className="text-sm"><span className="font-bold">Not the same weight.</span>{' '}
                                         {comparison.servings.map((s, i) => <span key={s.foodId}>{i > 0 && ', '}{nameOf(s.foodId)} {s.label}</span>)}.
                                         {' '}Amounts aren&apos;t directly comparable.</p>
-                                    <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={sameForAll}>
+                                    <Button type="button" variant="outline" className="mt-1.5 h-auto min-h-11 py-2 whitespace-normal" onClick={sameForAll}>
                                         Put every food at {active.kind === 'usual' ? '100 g' : comparison.basisLabel}
-                                    </button>
-                                </div>
-                            </div>
+                                    </Button>
+                                </AlertDescription>
+                            </Alert>
                         ) : null}
                     </div>
                     {hint && (
-                        <p className="callout callout-info small compare-hint" data-testid="prep-hint">
-                            <span className="callout-icon"><Icon name="info" size={16} /></span><span>{hint}</span>
-                        </p>
+                        <Alert variant="info" data-testid="prep-hint">
+                            <Icon name="info" size={16} />
+                            <AlertDescription className="text-sm">{hint}</AlertDescription>
+                        </Alert>
                     )}
-                    <div className="label-scroller" role="list">
+                    <div className="grid snap-x snap-mandatory auto-cols-[minmax(280px,320px)] grid-flow-col gap-4 overflow-x-auto pb-3 max-[560px]:auto-cols-[86%] [&>*]:snap-start" role="list">
                         {foods.map((f, i) => (
                             <LabelCard key={f.id} food={f} serving={comparison.servings[i]} follow={following.servings[i]}
                                 different={shared !== null && differing.includes(comparison.servings[i])}
@@ -176,18 +184,18 @@ function LabelCard({ food, serving, follow, different, onChoose }: LabelCardProp
     };
 
     return (
-        <div role="listitem" className="stack" style={{ gap: 10 }} data-testid="compare-card" data-food-id={food.id} data-grams={serving.grams}>
+        <div role="listitem" className="flex min-w-0 flex-col gap-2.5" data-testid="compare-card" data-food-id={food.id} data-grams={serving.grams}>
             <div>
-                <h3 style={{ fontSize: 15, fontWeight: 700 }} title={food.description}><FoodLink food={food}>{name}</FoodLink></h3>
-                {detail && <p className="small secondary food-name-line">{detail}</p>}
-                <div className="chip-list" style={{ marginTop: 6 }}>
-                    {food.food_category && <span className="chip">{food.food_category}</span>}
-                    {different && <span className="chip chip-warn" data-testid="different-weight">Different weight</span>}
+                <h3 className="font-sans text-[15px] font-bold" title={food.description}><FoodLink food={food}>{name}</FoodLink></h3>
+                {detail && <p className="line-clamp-2 text-sm text-muted-foreground">{detail}</p>}
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                    {food.food_category && <Badge variant="secondary" className="max-w-full">{food.food_category}</Badge>}
+                    {different && <Badge variant="warning" data-testid="different-weight">Different weight</Badge>}
                 </div>
             </div>
-            <div className="field">
-                <label className="field-label" htmlFor={selectId}>Serving size<span className="sr-only"> for {name}{detail ? `, ${detail}` : ''}</span></label>
-                <ServingSelect id={selectId} value={value} options={options} onChange={choose} leading={leading} />
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor={selectId}>Serving size<span className="sr-only"> for {name}{detail ? `, ${detail}` : ''}</span></Label>
+                <ServingSelect id={selectId} value={value} options={options} onChange={choose} leading={leading} wrapperClassName="w-full" />
             </div>
             {value === CUSTOM_SERVING && custom && (
                 <CustomAmount text={custom.text} unit={custom.unit} context={name} fallbackNote={`Showing ${FALLBACK_GRAMS} g for now.`}

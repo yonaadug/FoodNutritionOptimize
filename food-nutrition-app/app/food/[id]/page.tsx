@@ -4,14 +4,20 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { getFoodByFdcId, getFoodsByFdcIds, getFoodTypes, getRelatedFoods } from '@/lib/db';
 import { foodGroupOf } from '@/lib/food-groups';
 import type { Food } from '@/lib/food-types';
-import { categorySlug, datasetInfo, fdcUrl, fmt, foodPath, formatPublicationDate, nutrientName, parseFoodParam, resultNutrients } from '@/lib/food-page';
+import { categorySlug, datasetInfo, fdcUrl, fmt, foodPath, formatPublicationDate, keyNutrients, nutrientName, parseFoodParam, resultNutrients } from '@/lib/food-page';
 import { olderEntrySources } from '@/lib/nutrient-fill';
 import { typicalServing } from '@/lib/servings';
 import { scaleAmount } from '@/lib/serving-scale';
+import { cn } from '@/lib/utils';
 import { dataSourceLabel, displayFoodName, hasCoreData, nv, splitFoodName } from '@/components/planner/nutrients';
-import { DatasetBadge } from '@/components/explore/FoodResultRow';
-import FoodCard from '@/components/explore/FoodCard';
+import FoodCard, { FOOD_GRID } from '@/components/explore/FoodCard';
+import { DatasetBadge, LimitedDataBadge } from '@/components/explore/FoodResultRow';
+import Breadcrumb from '@/components/food/Breadcrumb';
 import FoodDetail from '@/components/food/FoodDetail';
+import { FOOD_MOLECULES, moleculesFor, PageDecor } from '@/components/decor';
+import PageContainer from '@/components/shell/PageContainer';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { cardVariants } from '@/components/ui/card';
 import Icon from '@/components/ui/Icon';
 
 async function loadFood(idParam: string): Promise<Food | null> {
@@ -74,59 +80,65 @@ export default async function FoodPage({ params }: PageProps<'/food/[id]'>) {
     });
     const listNutrients = (keys: string[]) => keys.map(nutrientName).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-    return (
-        <main className="container food-page">
-            <nav aria-label="Breadcrumb" className="breadcrumb">
-                <ol>
-                    <li><IntentLink href="/">Foods</IntentLink></li>
-                    {food.food_category && <li><IntentLink href={`/food/category/${categorySlug(food.food_category)}`}>{food.food_category}</IntentLink></li>}
-                    <li aria-current="page">{name}</li>
-                </ol>
-            </nav>
+    // Molecule drawings for what this food is rich in (vitamin D on fish, folate on greens).
+    const serving = typicalServing(food.serving_sizes, food);
+    const decor = moleculesFor(keyNutrients(food, serving.grams, 12, 5).map(k => k.key), 4, FOOD_MOLECULES);
 
-            <header className="food-head">
-                <h1>{name}{detail && <span className="food-head-detail">{detail}</span>}</h1>
-                <div className="food-meta">
+    return (
+        <PageContainer className="flex flex-col gap-7 pt-10 pb-16 md:pt-14">
+            <PageDecor vine="right" molecules={decor} />
+            <Breadcrumb items={[
+                { label: 'Foods', href: '/' },
+                ...(food.food_category ? [{ label: food.food_category, href: `/food/category/${categorySlug(food.food_category)}` }] : []),
+                { label: name },
+            ]} />
+
+            <header className="flex flex-col gap-3.5">
+                <h1 className="text-[2.5rem] leading-[1.05] tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-5xl md:text-[3.25rem]">
+                    {name}
+                    {detail && <span className="mt-1.5 block font-heading text-xl leading-snug font-normal tracking-normal text-muted-foreground sm:text-2xl">{detail}</span>}
+                </h1>
+                <div className="flex flex-wrap gap-2">
                     <DatasetBadge dataType={food.data_type} />
-                    {!hasCoreData(food) && <span className="chip chip-warn"><Icon name="alert" size={12} /> Limited data</span>}
+                    {!hasCoreData(food) && <LimitedDataBadge />}
                 </div>
             </header>
 
             {replacement && (
-                <div className="callout callout-info" role="note">
-                    <span className="callout-icon"><Icon name="info" /></span>
-                    <span>
+                <Alert variant="info" role="note">
+                    <Icon name="info" />
+                    <AlertDescription className="block text-primary-soft-foreground [&_a]:font-semibold">
                         USDA has newer measurements for this food.{' '}
                         <IntentLink href={foodPath(replacement)}>See {displayName(replacement)} in {datasetInfo(replacement.data_type).name}</IntentLink>.
                         This older {dataset.name} record is kept for reference.
-                    </span>
-                </div>
+                    </AlertDescription>
+                </Alert>
             )}
 
             <FoodDetail food={food} compareSuggestions={compareSuggestions} types={types} groupName={foodGroupOf(food.description).name} />
 
             {otherForms.length > 0 && (
-                <section aria-labelledby="forms-title">
-                    <h2 className="browse-title" id="forms-title">Other forms of {name.toLowerCase()}</h2>
-                    <ul className="food-grid">
+                <section className="flex flex-col gap-4" aria-labelledby="forms-title">
+                    <h2 className="text-[1.375rem] md:text-2xl" id="forms-title">Other forms of {name.toLowerCase()}</h2>
+                    <ul className={FOOD_GRID}>
                         {otherForms.map(f => <li key={f.id}><FoodCard food={f} /></li>)}
                     </ul>
                 </section>
             )}
 
             {related.similar.length > 0 && (
-                <section aria-labelledby="similar-title">
-                    <h2 className="browse-title" id="similar-title">Nutritionally similar foods</h2>
-                    <ul className="food-grid">
+                <section className="flex flex-col gap-4" aria-labelledby="similar-title">
+                    <h2 className="text-[1.375rem] md:text-2xl" id="similar-title">Nutritionally similar foods</h2>
+                    <ul className={FOOD_GRID}>
                         {related.similar.map(f => <li key={f.id}><FoodCard food={f} /></li>)}
                     </ul>
                 </section>
             )}
 
-            <section className="panel provenance" aria-labelledby="source-title">
-                <h2 className="panel-title" id="source-title">Where this data comes from</h2>
-                <p className="small secondary">{dataset.blurb}</p>
-                <dl className="provenance-list small">
+            <section className={cn(cardVariants({ variant: 'soft' }), 'gap-3 px-5 py-[22px] text-sm sm:px-6')} aria-labelledby="source-title">
+                <h2 className="text-xl" id="source-title">Where this data comes from</h2>
+                <p className="text-muted-foreground">{dataset.blurb}</p>
+                <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-6 gap-y-2.5 [&_dd]:m-0 [&_dt]:text-[13px] [&_dt]:font-bold [&_dt]:text-subtle-foreground">
                     <div>
                         <dt>Dataset</dt>
                         <dd>USDA FoodData Central, {dataset.name}</dd>
@@ -135,7 +147,7 @@ export default async function FoodPage({ params }: PageProps<'/food/[id]'>) {
                         <dt>FDC ID</dt>
                         <dd>
                             <a href={fdcUrl(food.fdc_id)} target="_blank" rel="noreferrer">
-                                {food.fdc_id} <Icon name="external" size={13} /><span className="sr-only"> (opens USDA FoodData Central in a new tab)</span>
+                                {food.fdc_id} <Icon name="external" size={13} className="align-[-2px]" /><span className="sr-only"> (opens USDA FoodData Central in a new tab)</span>
                             </a>
                         </dd>
                     </div>
@@ -152,10 +164,10 @@ export default async function FoodPage({ params }: PageProps<'/food/[id]'>) {
                         </div>
                     )}
                     {citedSources.length > 0 && (
-                        <div className="provenance-wide">
+                        <div className="col-span-full">
                             <dt>{citedSources.length === 1 ? 'Values from another entry' : 'Values from other entries'}</dt>
                             <dd>
-                                <ul className="provenance-sources" data-testid="older-entry-sources">
+                                <ul className="mt-0.5 mb-1.5 grid list-disc gap-1 pl-[18px]" data-testid="older-entry-sources">
                                     {citedSources.map(({ fdcId, keys, entry }) => {
                                         const entryPublished = formatPublicationDate(entry.publication_date);
                                         return (
@@ -164,7 +176,7 @@ export default async function FoodPage({ params }: PageProps<'/food/[id]'>) {
                                                 <IntentLink href={foodPath(entry)}>{entry.description}</IntentLink>, USDA FoodData Central,{' '}
                                                 {datasetInfo(entry.data_type).name}, FDC ID{' '}
                                                 <a href={fdcUrl(entry.fdc_id)} target="_blank" rel="noreferrer">
-                                                    {entry.fdc_id} <Icon name="external" size={13} /><span className="sr-only"> (opens USDA FoodData Central in a new tab)</span>
+                                                    {entry.fdc_id} <Icon name="external" size={13} className="align-[-2px]" /><span className="sr-only"> (opens USDA FoodData Central in a new tab)</span>
                                                 </a>
                                                 {entryPublished ? `, published ${entryPublished}` : ''}.
                                             </li>
@@ -188,8 +200,8 @@ export default async function FoodPage({ params }: PageProps<'/food/[id]'>) {
                         </div>
                     )}
                 </dl>
-                <p className="tiny muted">Values are per 100 g of edible portion, scaled to the serving you choose. USDA data is public domain. For general information, not medical advice.</p>
+                <p className="text-[13px] text-subtle-foreground">Values are per 100 g of edible portion, scaled to the serving you choose. USDA data is public domain. For general information, not medical advice.</p>
             </section>
-        </main>
+        </PageContainer>
     );
 }

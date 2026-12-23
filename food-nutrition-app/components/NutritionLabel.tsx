@@ -5,6 +5,7 @@ import { isFilled } from '@/lib/nutrient-fill';
 import type { Food } from '@/lib/food-types';
 import { dailyValue, hasCoreData, nutrientLabel, nutrientUnit } from '@/components/planner/nutrients';
 import { formatGrams, labelNutrient } from '@/lib/serving-scale';
+import { cn } from '@/lib/utils';
 
 interface NutritionLabelProps {
     food: Food;
@@ -57,65 +58,64 @@ export default function NutritionLabel({ food, grams = 100, servingLabel, titleA
     const usesOlderEntry = ['calories', ...MAIN.map(r => r.key), ...(micros === 'fda' ? FDA_MICROS : MICROS)].some(k => isFilled(food, k));
 
     return (
-        <div className="nutrition-label" style={{
-            background: 'var(--bg-card)', color: 'var(--text-primary)', borderRadius: 8, padding: 14,
-            fontFamily: 'Helvetica, Arial, sans-serif', border: '2px solid var(--text-primary)', fontSize: 13,
-        }}>
-            <div style={{ borderBottom: '8px solid var(--text-primary)', paddingBottom: 4, marginBottom: 6 }}>
-                <Title style={{ fontSize: 26, fontWeight: 900, margin: 0, letterSpacing: '-0.01em' }}>Nutrition Facts</Title>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700, fontSize: 14, marginTop: 4 }}>
+        // The FDA label's own look (Helvetica, black rules) on purpose: people recognise it. Colours are tokens, so it works in dark mode.
+        <div data-nutrition-label="" className="rounded-sm border-2 border-foreground bg-card p-3.5 font-[family-name:Helvetica,Arial,sans-serif] text-[13px] leading-normal text-foreground">
+            <div className="mb-1.5 border-b-8 border-foreground pb-1">
+                <Title className="m-0 font-[family-name:inherit] text-[26px] leading-tight font-black tracking-[-0.01em]">Nutrition Facts</Title>
+                <div className="mt-1 flex justify-between gap-2 text-sm font-bold">
                     <span>Serving size</span>
-                    <span style={{ textAlign: 'right' }} data-testid="label-serving">{servingLabel ?? `${formatGrams(grams)} g`}</span>
+                    <span className="text-right" data-testid="label-serving">{servingLabel ?? `${formatGrams(grams)} g`}</span>
                 </div>
             </div>
 
             {!hasCoreData(food) && (
-                <p style={{ fontSize: 11, background: 'var(--warning-bg)', color: 'var(--warning)', padding: '6px 8px', borderRadius: 4, margin: '0 0 6px' }}>
+                <p className="mb-1.5 rounded-[4px] bg-warning-soft px-2 py-1.5 text-xs text-warning">
                     USDA has limited data for this food. &ldquo;—&rdquo; means not measured.
                 </p>
             )}
 
-            <div style={{ borderBottom: '4px solid var(--text-primary)', paddingBottom: 4, marginBottom: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <div className="mb-1 flex items-end justify-between border-b-4 border-foreground pb-1">
                 <div>
-                    <div style={{ fontSize: 12, fontWeight: 700 }}>Amount per serving</div>
-                    <div style={{ fontSize: 22, fontWeight: 900 }}>Calories</div>
+                    <div className="text-xs font-bold">Amount per serving</div>
+                    <div className="text-[22px] font-black">Calories</div>
                 </div>
-                <span style={{ fontSize: 34, fontWeight: 900, lineHeight: 1 }} data-nutrient="calories">{kcal.amount}{kcal.olderEntry && <OlderEntryMark />}</span>
+                <span className="text-[34px] leading-none font-black tabular-nums" data-nutrient="calories">{kcal.amount}{kcal.olderEntry && <OlderEntryMark />}</span>
             </div>
 
-            <div style={{ fontWeight: 700, textAlign: 'right', borderBottom: '1px solid var(--text-primary)', padding: '2px 0' }}>% Daily Value*</div>
+            <div className="border-b border-foreground py-0.5 text-right font-bold">% Daily Value*</div>
 
             {MAIN.map(row => {
                 const v = show(row.key, !!row.dv);
                 return (
-                    <div key={row.key} data-nutrient={row.key} style={{
-                        display: 'flex', justifyContent: 'space-between', padding: '3px 0',
-                        borderBottom: row.key === 'protein_g' ? 'none' : '1px solid var(--border-strong)',
-                        paddingLeft: row.indent ? 14 : 0, fontWeight: row.bold ? 700 : 400,
-                    }}>
-                        <span>{row.label ?? nutrientLabel(row.key)} <span style={{ fontWeight: 400 }} data-amount>{v.amount}{v.olderEntry && <OlderEntryMark />}</span></span>
-                        {v.dv !== null && <span style={{ fontWeight: 700 }} data-dv>{v.dv}</span>}
+                    <div key={row.key} data-nutrient={row.key} className={cn(
+                        'flex justify-between gap-2 py-[3px]',
+                        row.key !== 'protein_g' && 'border-b border-input',
+                        row.indent && 'pl-3.5',
+                        row.bold && 'font-bold',
+                    )}>
+                        <span>{row.label ?? nutrientLabel(row.key)} <span className="font-normal tabular-nums" data-amount>{v.amount}{v.olderEntry && <OlderEntryMark />}</span></span>
+                        {v.dv !== null && <span className="font-bold tabular-nums" data-dv>{v.dv}</span>}
                     </div>
                 );
             })}
 
-            <div style={{ borderTop: '8px solid var(--text-primary)', margin: '6px 0' }} />
+            <div className="my-1.5 border-t-8 border-foreground" />
 
-            <div style={{ fontSize: 12 }}>
+            <div className="text-xs">
                 {(micros === 'fda' ? FDA_MICROS : MICROS).map(key => {
                     const raw = (food as unknown as Record<string, unknown>)[key];
                     if (raw === undefined) return null; // column not in this DB
                     const v = show(key, true);
                     return (
-                        <div key={key} data-nutrient={key} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', borderBottom: '1px solid var(--border)' }}>
-                            <span>{nutrientLabel(key)} <span style={{ color: 'var(--text-secondary)' }} data-amount>{v.amount}{v.olderEntry && <OlderEntryMark />}</span></span>
-                            {v.dv !== null && <span style={{ fontWeight: 700 }} data-dv>{v.dv}</span>}
+                        <div key={key} data-nutrient={key} className="flex justify-between gap-2 border-b border-border py-0.5">
+                            <span>{nutrientLabel(key)} <span className="text-muted-foreground tabular-nums" data-amount>{v.amount}{v.olderEntry && <OlderEntryMark />}</span></span>
+                            {v.dv !== null && <span className="font-bold tabular-nums" data-dv>{v.dv}</span>}
                         </div>
                     );
                 })}
             </div>
 
-            <div style={{ borderTop: '4px solid var(--text-primary)', marginTop: 6, paddingTop: 4, fontSize: 10, lineHeight: 1.35 }}>
+            <div className="mt-1.5 border-t-4 border-foreground pt-1 text-[11px] leading-[1.35]">
                 {lowerBound && <>≥ means at least this much: an ingredient has no data for that nutrient. </>}
                 {usesOlderEntry && <>† From USDA&apos;s older entry for {food.recipe ? 'that ingredient' : 'this food'}, which has a value where the newest entry doesn&apos;t. </>}
                 * The % Daily Value tells you how much a nutrient in a serving contributes to a daily diet. 2,000 calories a day is used for general nutrition advice. &ldquo;—&rdquo; = no data.

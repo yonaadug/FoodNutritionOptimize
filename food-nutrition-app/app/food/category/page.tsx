@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
-import IntentLink from '@/components/ui/IntentLink';
 import { connection } from 'next/server';
 import { getCategories } from '@/lib/db';
+import { PageDecor } from '@/components/decor';
+import Breadcrumb from '@/components/food/Breadcrumb';
+import LinkGrid from '@/components/food/LinkGrid';
+import PageContainer from '@/components/shell/PageContainer';
 
 export const metadata: Metadata = {
     title: 'Browse foods by category',
@@ -13,26 +16,16 @@ export default async function CategoriesPage() {
     await connection();
     const categories = await getCategories();
     return (
-        <main className="container food-page">
-            <nav aria-label="Breadcrumb" className="breadcrumb">
-                <ol>
-                    <li><IntentLink href="/">Foods</IntentLink></li>
-                    <li aria-current="page">Categories</li>
-                </ol>
-            </nav>
-            <header className="food-head">
-                <h1>Browse foods by category</h1>
-            </header>
-            <ul className="category-list">
-                {categories.map(c => (
-                    <li key={c.slug}>
-                        <IntentLink href={`/food/category/${c.slug}`}>
-                            <span>{c.category}</span>
-                            <span className="muted tabular small">{c.count.toLocaleString('en-US')}</span>
-                        </IntentLink>
-                    </li>
-                ))}
-            </ul>
-        </main>
+        <PageContainer width="default" className="flex flex-col gap-6 pt-10 pb-16 md:pt-14">
+            <PageDecor vine="right" content="default" />
+            <Breadcrumb items={[{ label: 'Foods', href: '/' }, { label: 'Categories' }]} />
+            <h1 className="leading-[1.05]">Browse foods by category</h1>
+            <LinkGrid items={categories.map(c => ({
+                key: c.slug,
+                href: `/food/category/${c.slug}`,
+                label: c.category,
+                aside: c.count.toLocaleString('en-US'),
+            }))} />
+        </PageContainer>
     );
 }

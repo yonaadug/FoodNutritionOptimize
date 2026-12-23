@@ -1,0 +1,104 @@
+/*
+ * The Vine theme's decor (docs/design/VINE_THEME.md, "Decor"). Placed against the whole
+ * page (<body> is position: relative) and drawn behind everything (z-index -1 inside the
+ * body's stacking context). Opacity and the dark-mode treatment come from the
+ * --decor-* tokens in app/globals.css.
+ */
+
+/* ---- the vine across the top of every page, behind the header ---- */
+.top {
+  position: absolute;
+  top: -30px;
+  left: 0;
+  right: 0;
+  height: 240px;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.top img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+  opacity: var(--decor-vine-opacity);
+}
+/* A page whose side vine is on the right anchors the top vine on the right too. */
+:global(body:has([data-decor-vine='right'])) .top img { object-position: right top; }
+@media (max-width: 959px) {
+  .top { top: -24px; height: 150px; }
+}
+
+/* ---- the side vine and the molecule column ---- */
+.side {
+  /* The page's content column; the decor lives in the space either side of it. */
+  --decor-content: var(--page-reading);
+  --decor-gutter: calc((100vw - var(--decor-content)) / 2);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  display: none;
+}
+.side[data-content='default'] { --decor-content: var(--page-default); }
+
+/* Hidden below 960px (VINE_THEME.md), and until the margin beside the column is wide enough
+   that nothing sits under text: 1100px for a 760px column, 1480px for a 1120px one. */
+@media (min-width: 1100px) {
+  .side[data-content='reading'] { display: block; }
+}
+@media (min-width: 1480px) {
+  .side[data-content='default'] { display: block; }
+}
+
+.vine {
+  position: absolute;
+  width: min(200px, calc(var(--decor-gutter) + 24px));
+  height: 1100px;
+  opacity: var(--decor-vine-opacity);
+}
+.vine img { display: block; width: 100%; height: 100%; }
+.side[data-vine='left'] .vine { left: -40px; }
+.side[data-vine='right'] .vine { right: -40px; }
+
+.molecules {
+  position: absolute;
+  width: min(250px, calc(var(--decor-gutter) - 48px));
+  display: flex;
+  flex-direction: column;
+  gap: 76px;
+  opacity: var(--decor-molecule-opacity);
+}
+.side[data-vine='left'] .molecules { right: 32px; align-items: flex-end; }
+.side[data-vine='right'] .molecules { left: 32px; align-items: flex-start; }
+
+.figure {
+  margin: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  filter: var(--decor-molecule-filter);
+}
+.caption {
+  font-family: var(--font-heading);
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--chip-foreground);
+}
+
+@media print {
+  .top, .side { display: none !important; }
+}

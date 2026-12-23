@@ -293,6 +293,8 @@ export class NutritionDictionaryStack extends Stack {
 
         // Plus (docs/STRIPE_PLAN.md). Keys come from SSM; test mode in dev, live in prod.
         STRIPE_MODE: stripeMode,
+        // lib/billing/stripe-config.ts refuses live keys unless this is set (prod only).
+        ...(isProd ? { STRIPE_ALLOW_LIVE: '1' } : {}),
 
         // Recipe AI (food-nutrition-app/.env.example, "AI")
         AI_PROVIDER: 'bedrock',
@@ -399,6 +401,8 @@ export class NutritionDictionaryStack extends Stack {
         DYNAMODB_TABLE: table.tableName,
         NEXT_PUBLIC_SITE_URL: siteUrl,
         STRIPE_MODE: stripeMode,
+        // lib/billing/stripe-config.ts refuses live keys unless this is set (prod only).
+        ...(isProd ? { STRIPE_ALLOW_LIVE: '1' } : {}),
         // Its URL is public and skips CloudFront's firewall. The app is asked to answer only
         // /api/stripe/webhook when this is set (until it does, everything else on this URL
         // fails for lack of AUTH_SECRET, Bedrock and SES, and AI_PROVIDER is unset, so mock).

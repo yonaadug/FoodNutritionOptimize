@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import AccountFrame from '@/components/account/AccountFrame';
 import { PrimeUser } from '@/components/account/AccountView';
 import HistoryView from '@/components/account/HistoryView';
-import styles from '@/components/account/account.module.css';
+import { AccountHeading } from '@/components/account/parts';
 import { getPageUser } from '@/lib/auth/pages';
 
 export const dynamic = 'force-dynamic';
@@ -16,12 +16,9 @@ export default async function HistoryPage() {
     return (
         <AccountFrame>
             <PrimeUser user={user} />
-            <div>
-                <h1 className={styles.heading}>Your history</h1>
-                <p className={styles.lede}>
-                    The foods, recipes and plans you&apos;ve looked at. <IntentLink href="/account">Back to your account</IntentLink>
-                </p>
-            </div>
+            <AccountHeading lede={<>The foods, recipes and plans you&apos;ve looked at. <IntentLink href="/account">Back to your account</IntentLink></>}>
+                Your history
+            </AccountHeading>
             <HistoryView />
         </AccountFrame>
     );

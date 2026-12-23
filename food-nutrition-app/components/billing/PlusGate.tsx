@@ -2,12 +2,13 @@
 
 import IntentLink from '@/components/ui/IntentLink';
 import { usePathname } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
+import { UpgradeCard } from '@/components/ui/upgrade-card';
 import { signInPath } from '@/lib/auth/next-path';
 import { PRICES, TRIAL_DAYS, type Feature } from '@/lib/billing/entitlements';
 import { FEATURE_COPY } from '@/lib/billing/features';
 import { usePlus } from './usePlus';
-import styles from './billing.module.css';
 
 interface Props {
     feature: Feature;
@@ -38,23 +39,39 @@ export default function PlusGate({ feature, children, fallback, loading = null, 
     return <PlusLocked feature={feature} signedIn={plus.signedIn} compact={compact} />;
 }
 
-/** The locked state on its own, for pages that render their own layout around it. */
+/**
+ * The locked state on its own, for pages that render their own layout around it: the
+ * theme's UpgradeCard. The full-size card stands in for a whole page (/plan/week), so it
+ * sits in the reading column; the compact one fits inside a panel.
+ */
 export function PlusLocked({ feature, signedIn, compact = false }: { feature: Feature; signedIn: boolean; compact?: boolean }) {
     const pathname = usePathname() ?? '/';
     const copy = FEATURE_COPY[feature];
-    return (
-        <section className={`${styles.gate} ${compact ? styles.gateCompact : ''}`} aria-label={`${copy.name} is part of Plus`} data-testid="plus-gate">
-            <p className={styles.gateTitle}><Icon name="sparkle" size={18} />{copy.name} is part of Plus</p>
-            <p className={styles.gateText}>{copy.what}</p>
-            <p className={styles.gateText}>
-                {signedIn || feature === 'aiReads'
-                    ? `Plus is ${PRICES.month.label} a month or ${PRICES.year.label} a year.`
-                    : `New accounts get ${TRIAL_DAYS} days of Plus free, with no card.`}
-            </p>
-            <div className={styles.gateActions}>
-                {!signedIn && <IntentLink href={signInPath(pathname)} className="btn btn-primary btn-sm">{feature === 'aiReads' ? 'Sign in' : 'Sign in to try it'}</IntentLink>}
-                <IntentLink href="/plus" className={`btn btn-sm ${signedIn ? 'btn-primary' : 'btn-secondary'}`}>See what Plus adds</IntentLink>
-            </div>
-        </section>
+    const card = (
+        <UpgradeCard
+            aria-label={`${copy.name} is part of Plus`}
+            data-testid="plus-gate"
+            headingLevel={compact ? 3 : 2}
+            className={compact ? 'gap-3 p-5 shadow-none md:p-6' : undefined}
+            title={<span className="inline-flex items-center gap-2"><Icon name="sparkle" size={compact ? 18 : 22} className="flex-none text-primary" />{copy.name} is part of Plus</span>}
+            description={copy.what}
+            action={(
+                <>
+                    {!signedIn && (
+                        <Button asChild>
+                            <IntentLink href={signInPath(pathname)}>{feature === 'aiReads' ? 'Sign in' : 'Sign in to try it'}</IntentLink>
+                        </Button>
+                    )}
+                    <Button asChild variant={signedIn ? 'default' : 'outline'}>
+                        <IntentLink href="/plus">See what Plus adds</IntentLink>
+                    </Button>
+                </>
+            )}
+            note={signedIn || feature === 'aiReads'
+                ? `Plus is ${PRICES.month.label} a month or ${PRICES.year.label} a year.`
+                : `New accounts get ${TRIAL_DAYS} days of Plus free, with no card.`}
+        />
     );
+    if (compact) return card;
+    return <div className="page-reading pt-10 pb-16 md:pt-14">{card}</div>;
 }

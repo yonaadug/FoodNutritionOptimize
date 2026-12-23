@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import IntentLink from '@/components/ui/IntentLink';
 import PlusActions from '@/components/billing/PlusActions';
-import styles from '@/components/billing/billing.module.css';
+import { PageDecor } from '@/components/decor';
+import PageContainer from '@/components/shell/PageContainer';
+import { cardVariants } from '@/components/ui/card';
 import Icon from '@/components/ui/Icon';
 import { getPageUser } from '@/lib/auth/pages';
 import { AI_READ_LIMITS, FREE_HISTORY_LIMIT, PRICES, TRIAL_DAYS } from '@/lib/billing/entitlements';
 import { ALWAYS_FREE, FEATURE_COPY, FEATURE_ORDER } from '@/lib/billing/features';
 import { loadStripeConfig } from '@/lib/billing/stripe-config';
+import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,46 +25,53 @@ export default async function PlusPage() {
     const billingAvailable = plan ? plan.billingAvailable : loadStripeConfig().ok;
 
     return (
-        <main className={`container ${styles.page}`}>
-            <header className={styles.hero}>
-                <p className="eyebrow">NutritionDictionary Plus</p>
-                <h1 className={styles.heroTitle}>Plan your whole week</h1>
-                <p className={styles.heroText}>
+        <PageContainer className="flex flex-col gap-8 pt-14 pb-16 md:gap-10 md:pt-24">
+            <PageDecor />
+            <header className="flex flex-col items-center gap-[18px] text-center">
+                <p className="text-[13px] font-bold tracking-[0.12em] text-eyebrow uppercase">NutritionDictionary Plus</p>
+                <h1 className="text-5xl leading-[1.05] tracking-[-0.02em] md:text-[3.5rem]">Plan your whole week</h1>
+                <p className="max-w-[35rem] text-lg text-muted-foreground">
                     Plus adds planning over time and AI recipe reading. Everything that&apos;s free today stays free.
                 </p>
             </header>
 
             <PlusActions initial={plan} signedIn={Boolean(user)} billingAvailable={billingAvailable} />
 
-            <div className={styles.columns}>
-                <section className="panel" aria-labelledby="adds-title">
-                    <h2 id="adds-title" className="panel-title">What Plus adds</h2>
-                    <ul className={styles.list}>
+            <div className="grid items-start gap-5 md:grid-cols-[3fr_2fr]">
+                <section className={cn(cardVariants(), 'gap-5 p-6')} aria-labelledby="adds-title">
+                    <h2 id="adds-title" className="text-[1.375rem]">What Plus adds</h2>
+                    <ul className="flex flex-col gap-4">
                         {FEATURE_ORDER.map(f => (
-                            <li key={f} className={styles.listItem}>
-                                <Icon name="sparkle" />
-                                <div>
-                                    <p className={styles.listName}>{FEATURE_COPY[f].name}</p>
-                                    <p className={styles.listWhat}>{FEATURE_COPY[f].what}</p>
+                            <li key={f} className="flex items-start gap-3">
+                                <span className="grid size-8 flex-none place-items-center rounded-full bg-primary-soft text-primary-soft-foreground">
+                                    <Icon name="sparkle" size={16} />
+                                </span>
+                                <div className="flex flex-col gap-0.5">
+                                    <p className="font-bold">{FEATURE_COPY[f].name}</p>
+                                    <p className="text-[15px] text-muted-foreground">{FEATURE_COPY[f].what}</p>
                                 </div>
                             </li>
                         ))}
                     </ul>
                 </section>
-                <section className="panel" aria-labelledby="free-title">
-                    <h2 id="free-title" className="panel-title">Always free</h2>
-                    <ul className={styles.freeList}>
-                        {ALWAYS_FREE.map(item => <li key={item}><Icon name="check" size={16} />{item}</li>)}
+                <section className={cn(cardVariants({ variant: 'soft' }), 'gap-4 p-6')} aria-labelledby="free-title">
+                    <h2 id="free-title" className="text-[1.375rem]">Always free</h2>
+                    <ul className="flex flex-col gap-2.5 text-[15px]">
+                        {ALWAYS_FREE.map(item => (
+                            <li key={item} className="flex items-start gap-2.5">
+                                <Icon name="check" size={16} className="mt-1 flex-none text-success" />{item}
+                            </li>
+                        ))}
                     </ul>
-                    <p className={styles.note}>
+                    <p className="text-sm text-subtle-foreground">
                         A free account also keeps your newest {FREE_HISTORY_LIMIT} plans and recipes on every device.
                     </p>
                 </section>
             </div>
 
-            <section className="panel" aria-labelledby="faq-title">
-                <h2 id="faq-title" className="panel-title">Good to know</h2>
-                <div className={styles.faq} style={{ marginTop: 12 }}>
+            <section className={cn(cardVariants(), 'gap-5 p-6 md:p-7')} aria-labelledby="faq-title">
+                <h2 id="faq-title" className="text-[1.375rem]">Good to know</h2>
+                <div className="flex flex-col gap-5 text-[15px] text-muted-foreground [&_h3]:mb-1 [&_h3]:font-sans [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-foreground">
                     <div>
                         <h3>How does the trial work?</h3>
                         <p>
@@ -93,6 +103,6 @@ export default async function PlusPage() {
                     </div>
                 </div>
             </section>
-        </main>
+        </PageContainer>
     );
 }

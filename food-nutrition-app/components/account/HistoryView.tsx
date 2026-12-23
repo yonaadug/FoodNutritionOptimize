@@ -1,13 +1,18 @@
 'use client';
 
 import IntentLink from '@/components/ui/IntentLink';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiFetch, clearCurrentUser } from '@/lib/auth/client';
 import { signInPath } from '@/lib/auth/next-path';
 import { historySummary, isSafeHref } from '@/lib/auth/history-summary';
 import type { HistoryItem } from '@/lib/user-store/history';
-import styles from './account.module.css';
+import { cn } from '@/lib/utils';
+import { ACCOUNT_CARD, AccountNote } from './parts';
 
 const TABS = [
     { kind: 'food', label: 'Foods', empty: 'Foods you look at will show up here.', browse: '/', browseLabel: 'Look up a food' },
@@ -37,7 +42,6 @@ export default function HistoryView() {
     const [tabs, setTabs] = useState<Partial<Record<Kind, TabData>>>({});
     const [message, setMessage] = useState('');
     const [confirmingClear, setConfirmingClear] = useState(false);
-    const tabRefs = useRef<Partial<Record<Kind, HTMLButtonElement | null>>>({});
 
     const fetchPage = useCallback(async (kind: Kind, cursor?: string) => {
         const params = new URLSearchParams({ kind, limit: String(PAGE_SIZE) });
@@ -106,107 +110,84 @@ export default function HistoryView() {
         }
     };
 
-    const onTabKey = (e: React.KeyboardEvent) => {
-        const at = TABS.findIndex(t => t.kind === active);
-        const moves: Record<string, number> = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 };
-        if (!(e.key in moves)) return;
-        e.preventDefault();
-        const next = TABS[(moves[e.key] + TABS.length) % TABS.length].kind;
-        selectTab(next);
-        tabRefs.current[next]?.focus();
-    };
-
     const selectTab = (kind: Kind) => {
         setActive(kind);
         setConfirmingClear(false);
         setMessage('');
     };
 
-    return (
-        <section className="panel" aria-labelledby="history-title">
-            <div className={styles.historyHead}>
-                <h2 id="history-title" className={styles.sectionTitle}>History</h2>
-                <span className="spacer" />
-                <div role="tablist" aria-label="History type" className={styles.tabs} onKeyDown={onTabKey}>
-                    {TABS.map(t => (
-                        <button
-                            key={t.kind}
-                            ref={el => { tabRefs.current[t.kind] = el; }}
-                            type="button"
-                            role="tab"
-                            id={`history-tab-${t.kind}`}
-                            aria-selected={active === t.kind}
-                            aria-controls="history-panel"
-                            tabIndex={active === t.kind ? 0 : -1}
-                            className={styles.tab}
-                            onClick={() => selectTab(t.kind)}
-                        >
-                            {t.label}
-                        </button>
+    const panel = (
+        <>
+            {data.status === 'loading' && (
+                <div aria-busy="true" aria-label="Loading history" className="flex flex-col">
+                    {[0, 1, 2].map(i => (
+                        <div className="flex flex-col gap-2 border-b border-border py-4 last:border-b-0" key={i}>
+                            <Skeleton className="h-3.5 w-[55%]" />
+                            <Skeleton className="h-3 w-[30%]" />
+                        </div>
                     ))}
                 </div>
-            </div>
+            )}
 
-            <div id="history-panel" role="tabpanel" aria-labelledby={`history-tab-${active}`}>
-                {data.status === 'loading' && (
-                    <div aria-busy="true" aria-label="Loading history">
-                        {[0, 1, 2].map(i => (
-                            <div className="skeleton-row" key={i}>
-                                <div style={{ flex: 1 }}>
-                                    <div className="skeleton" style={{ height: 14, width: '55%' }} />
-                                    <div className="skeleton" style={{ height: 12, width: '30%', marginTop: 8 }} />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
+            {data.status === 'error' && (
+                <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+                    <p className="text-muted-foreground">Couldn&apos;t load your history.</p>
+                    <Button type="button" variant="outline" onClick={() => load(active)}>Try again</Button>
+                </div>
+            )}
 
-                {data.status === 'error' && (
-                    <div className="empty-state">
-                        <p>Couldn&apos;t load your history.</p>
-                        <button type="button" className="btn btn-secondary" style={{ marginTop: 12 }} onClick={() => load(active)}>Try again</button>
-                    </div>
-                )}
+            {data.status === 'ready' && data.items.length === 0 && (
+                <div className="flex flex-col items-center gap-3 rounded-lg bg-surface-2 px-4 py-8 text-center">
+                    <p className="max-w-[28rem] text-[15px] text-muted-foreground">{tab.empty}</p>
+                    <Button asChild variant="outline"><IntentLink href={tab.browse}>{tab.browseLabel}</IntentLink></Button>
+                </div>
+            )}
 
-                {data.status === 'ready' && data.items.length === 0 && (
-                    <div className="empty-state">
-                        <p>{tab.empty}</p>
-                        <IntentLink href={tab.browse} className="btn btn-secondary" style={{ marginTop: 12 }}>{tab.browseLabel}</IntentLink>
-                    </div>
-                )}
-
-                {data.status === 'ready' && data.items.length > 0 && (
-                    <>
-                        <ul className={styles.list}>
-                            {data.items.map(item => <HistoryRow key={item.itemId} item={item} onRemove={() => remove(item)} />)}
-                        </ul>
-                        {data.limited && data.limited.hidden > 0 && (
-                            <p className={styles.note} data-testid="history-limited">
-                                Showing your newest {data.limited.limit} {tab.label.toLowerCase()}. {data.limited.hidden} older {data.limited.hidden === 1 ? 'one is' : 'ones are'} kept
-                                in your account and come back with <IntentLink href="/plus">Plus</IntentLink>. Your data export includes them all.
-                            </p>
-                        )}
-                        {data.nextCursor && (
-                            <div className={styles.more}>
-                                <button type="button" className="btn btn-secondary" onClick={loadMore} disabled={data.loadingMore}>
-                                    {data.loadingMore ? 'Loading…' : 'Show more'}
-                                </button>
-                            </div>
-                        )}
-                        <div className={styles.more}>
-                            {confirmingClear
-                                ? (
-                                    <span className="row-wrap">
-                                        <span className="small">Clear all {tab.label.toLowerCase()}?</span>
-                                        <button type="button" className="btn btn-danger-ghost btn-sm" onClick={clear}>Yes, clear</button>
-                                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmingClear(false)}>Cancel</button>
-                                    </span>
-                                )
-                                : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmingClear(true)}>Clear {tab.label.toLowerCase()}</button>}
+            {data.status === 'ready' && data.items.length > 0 && (
+                <div className="flex flex-col gap-4">
+                    <ul className="flex flex-col">
+                        {data.items.map(item => <HistoryRow key={item.itemId} item={item} onRemove={() => remove(item)} />)}
+                    </ul>
+                    {data.limited && data.limited.hidden > 0 && (
+                        <AccountNote data-testid="history-limited">
+                            Showing your newest {data.limited.limit} {tab.label.toLowerCase()}. {data.limited.hidden} older {data.limited.hidden === 1 ? 'one is' : 'ones are'} kept
+                            in your account and come back with <IntentLink href="/plus">Plus</IntentLink>. Your data export includes them all.
+                        </AccountNote>
+                    )}
+                    {data.nextCursor && (
+                        <div className="flex justify-center">
+                            <Button type="button" variant="outline" onClick={loadMore} disabled={data.loadingMore}>
+                                {data.loadingMore ? 'Loading…' : 'Show more'}
+                            </Button>
                         </div>
-                    </>
-                )}
-            </div>
+                    )}
+                    <div className="flex justify-center">
+                        {confirmingClear
+                            ? (
+                                <span className="flex flex-wrap items-center justify-center gap-2">
+                                    <span className="text-sm text-muted-foreground">Clear all {tab.label.toLowerCase()}?</span>
+                                    <Button type="button" variant="ghost" size="sm" className="text-danger hover:bg-danger-soft hover:text-danger" onClick={clear}>Yes, clear</Button>
+                                    <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmingClear(false)}>Cancel</Button>
+                                </span>
+                            )
+                            : <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmingClear(true)}>Clear {tab.label.toLowerCase()}</Button>}
+                    </div>
+                </div>
+            )}
+        </>
+    );
+
+    return (
+        <section className={ACCOUNT_CARD} aria-labelledby="history-title">
+            <Tabs value={active} onValueChange={v => selectTab(v as Kind)} className="gap-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="history-title" className="text-[1.375rem]">History</h2>
+                    <TabsList aria-label="History type" className="w-full sm:w-auto">
+                        {TABS.map(t => <TabsTrigger key={t.kind} value={t.kind}>{t.label}</TabsTrigger>)}
+                    </TabsList>
+                </div>
+                {TABS.map(t => <TabsContent key={t.kind} value={t.kind}>{t.kind === active && panel}</TabsContent>)}
+            </Tabs>
             <p className="sr-only" role="status">{message}</p>
         </section>
     );
@@ -214,24 +195,27 @@ export default function HistoryView() {
 
 function HistoryRow({ item, onRemove }: { item: HistoryItem; onRemove: () => void }) {
     const facts = historySummary(item.data);
+    const title = 'font-bold text-foreground [overflow-wrap:anywhere]';
     return (
-        <li className={styles.row}>
-            <div className={styles.rowMain}>
+        <li className="flex items-start gap-3 border-b border-border py-3.5 last:border-b-0">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 {isSafeHref(item.href)
-                    ? <IntentLink href={item.href} className={styles.rowTitle}>{item.title}</IntentLink>
-                    : <span className={styles.rowTitle}>{item.title}</span>}
-                <p className={styles.rowDate}>{shortDate(item.updatedAt)}</p>
+                    ? <IntentLink href={item.href} className={cn(title, 'no-underline hover:text-primary hover:underline')}>{item.title}</IntentLink>
+                    : <span className={title}>{item.title}</span>}
+                <p className="text-[13px] text-subtle-foreground">{shortDate(item.updatedAt)}</p>
                 {facts.length > 0 && (
-                    <ul className={styles.facts}>
+                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
                         {facts.map(f => (
-                            <li key={f.label} className={styles.fact}><span className={styles.factLabel}>{f.label}</span> {f.value}</li>
+                            <li key={f.label}>
+                                <Badge variant="secondary" className="font-normal tabular-nums"><span className="text-subtle-foreground">{f.label}</span> {f.value}</Badge>
+                            </li>
                         ))}
                     </ul>
                 )}
             </div>
-            <button type="button" className="icon-btn icon-btn-sm" aria-label={`Remove ${item.title} from history`} title="Remove" onClick={onRemove}>
+            <Button type="button" variant="ghost" size="icon" className="-my-1.5 text-muted-foreground" aria-label={`Remove ${item.title} from history`} title="Remove" onClick={onRemove}>
                 <Icon name="x" size={16} />
-            </button>
+            </Button>
         </li>
     );
 }

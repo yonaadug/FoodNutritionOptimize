@@ -1,12 +1,18 @@
 'use client';
 
+import { LoaderCircleIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import DraftNote from '@/components/legal/DraftNote';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { apiFetch, requestSignInLink } from '@/lib/auth/client';
 import { afterSignInPath, signInPath } from '@/lib/auth/next-path';
+import { AccountNote } from './parts';
 import ConsentChecks, { focusFirstMissing, missingChoices, NO_CHOICES, sendConsent, type ConsentChoices, type ConsentKey } from './ConsentChecks';
-import styles from './account.module.css';
 
 type Status =
     | { state: 'idle' }
@@ -108,24 +114,24 @@ export default function SignInForm({ next, consoleLinks, google }: Props) {
 
     if (status.state === 'sent') {
         return (
-            <div role="status" className="stack">
-                <div className={`${styles.notice} ${styles.noticeSuccess}`}>
+            <div role="status" className="flex flex-col gap-4">
+                <Alert variant="success">
                     <Icon name="check" />
-                    <div className={styles.noticeBody}>
+                    <AlertDescription className="block text-foreground">
                         {consoleLinks
                             ? <><strong>Check the terminal for your link.</strong> This site is running locally, so nothing was emailed. The sign-in link is in the server&apos;s output.</>
                             : <><strong>Check your email.</strong> If that address can receive mail, a sign-in link is on its way to {status.email}. It works once and expires in 15 minutes.</>}
-                    </div>
-                </div>
-                <button type="button" className="btn btn-ghost" onClick={() => setStatus({ state: 'idle' })}>Use a different email</button>
+                    </AlertDescription>
+                </Alert>
+                <Button type="button" variant="ghost" className="self-center" onClick={() => setStatus({ state: 'idle' })}>Use a different email</Button>
             </div>
         );
     }
 
     const sending = status.state === 'sending';
     return (
-        <>
-            <form className={styles.form} onSubmit={submit}>
+        <div className="flex flex-col gap-4">
+            <form className="flex flex-col gap-4" onSubmit={submit}>
                 <ConsentChecks
                     value={choices}
                     onChange={changeChoices}
@@ -134,14 +140,13 @@ export default function SignInForm({ next, consoleLinks, google }: Props) {
                     legend="Before you sign in"
                     errorId={consentError ? CONSENT_ERROR_ID : undefined}
                 />
-                {consentError && <p id={CONSENT_ERROR_ID} role="alert" className={styles.fieldError} data-testid="consent-error">{consentError}</p>}
+                {consentError && <p id={CONSENT_ERROR_ID} role="alert" className="text-sm text-danger" data-testid="consent-error">{consentError}</p>}
                 <DraftNote compact />
-                <div className="field">
-                    <label className="field-label" htmlFor="sign-in-email">Email address</label>
-                    <input
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="sign-in-email">Email address</Label>
+                    <Input
                         ref={input}
                         id="sign-in-email"
-                        className="input"
                         type="email"
                         name="email"
                         autoComplete="email"
@@ -153,20 +158,22 @@ export default function SignInForm({ next, consoleLinks, google }: Props) {
                         aria-describedby={status.state === 'error' ? 'sign-in-error' : undefined}
                     />
                 </div>
-                {status.state === 'error' && <p id="sign-in-error" role="alert" className={styles.fieldError}>{status.message}</p>}
-                <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={sending}>
-                    {sending ? <><span className="spinner" /> Sending…</> : 'Email me a sign-in link'}
-                </button>
+                {status.state === 'error' && <p id="sign-in-error" role="alert" className="text-sm text-danger">{status.message}</p>}
+                <Button type="submit" size="lg" className="w-full" disabled={sending}>
+                    {sending ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" /> Sending…</> : 'Email me a sign-in link'}
+                </Button>
             </form>
             {consoleLinks && !sending && (
-                <p className={styles.note}>Running locally: the link is printed in the terminal instead of being emailed.</p>
+                <AccountNote>Running locally: the link is printed in the terminal instead of being emailed.</AccountNote>
             )}
             {google && (
                 <>
-                    <div className={styles.divider}>or</div>
-                    <button type="button" className="btn btn-secondary btn-block" onClick={signInWithGoogle} disabled={sending}>Continue with Google</button>
+                    <div className="flex items-center gap-3 text-[13px] text-subtle-foreground">
+                        <Separator className="flex-1" />or<Separator className="flex-1" />
+                    </div>
+                    <Button type="button" variant="outline" className="w-full" onClick={signInWithGoogle} disabled={sending}>Continue with Google</Button>
                 </>
             )}
-        </>
+        </div>
     );
 }

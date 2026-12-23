@@ -2,12 +2,16 @@
 
 import IntentLink from '@/components/ui/IntentLink';
 import { useState } from 'react';
+import { ACCOUNT_CARD, AccountNote } from '@/components/account/parts';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
+import { Meter } from '@/components/ui/meter';
 import { FREE_HISTORY_LIMIT } from '@/lib/billing/entitlements';
 import { PLUS_SUMMARY } from '@/lib/billing/features';
 import type { PlanSummary } from '@/lib/billing/types';
 import { openPortal, usePlus } from './usePlus';
-import styles from './billing.module.css';
 
 /** Dates in UTC, so the server and the browser render the same text. */
 export const planDate = (iso: string, withYear = true) => new Date(iso).toLocaleDateString('en-US', {
@@ -40,10 +44,10 @@ export function ManageSubscriptionButton({ primary = false }: { primary?: boolea
     };
     return (
         <>
-            <button type="button" className={`btn ${primary ? 'btn-primary' : 'btn-secondary'}`} onClick={open} disabled={busy}>
+            <Button type="button" variant={primary ? 'default' : 'outline'} onClick={open} disabled={busy}>
                 {busy ? 'Opening…' : 'Manage subscription'}
-            </button>
-            {error && <p className={styles.error} role="alert">{error}</p>}
+            </Button>
+            {error && <p className="w-full text-sm text-danger" role="alert">{error}</p>}
         </>
     );
 }
@@ -77,45 +81,49 @@ export default function PlanSection({ initial }: { initial: PlanSummary | null |
     const fill = reads?.limit ? Math.min(100, Math.round((reads.used / reads.limit) * 100)) : 0;
 
     return (
-        <section className="panel" aria-labelledby="plan-title" data-testid="plan-section" data-plan={plan.plan}>
-            <div className={styles.planHead}>
-                <h2 id="plan-title" className={styles.planTitle}>{title}</h2>
-                <span className={`${styles.badge} ${plan.plan === 'free' ? styles.badgeFree : ''}`}>{badge}</span>
+        <section className={ACCOUNT_CARD} aria-labelledby="plan-title" data-testid="plan-section" data-plan={plan.plan}>
+            <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h2 id="plan-title" className="text-[1.375rem]">{title}</h2>
+                    <Badge variant={plan.plan === 'free' ? 'secondary' : 'default'}>{badge}</Badge>
+                </div>
+                <p className="text-muted-foreground">{text}</p>
             </div>
-            <p className={styles.planText}>{text}</p>
 
             {sub?.paymentProblem && plan.hasBillingAccount && (
-                <div className="callout callout-warn" style={{ marginTop: 16 }} role="status">
-                    <span className="callout-icon"><Icon name="alert" /></span>
-                    <span>Your last payment didn&apos;t go through. Update your card under Manage subscription to keep Plus.</span>
-                </div>
+                <Alert variant="warning" role="status">
+                    <Icon name="alert" />
+                    <AlertDescription className="text-foreground">Your last payment didn&apos;t go through. Update your card under Manage subscription to keep Plus.</AlertDescription>
+                </Alert>
             )}
 
-            <div className={styles.facts}>
-                <div className={styles.fact}>
-                    <p className={styles.factLabel}>AI recipe reads</p>
-                    <p className={styles.factValue} data-testid="ai-reads-usage">{reads ? aiReadsLine(plan) : 'Part of Plus'}</p>
-                    {plan.features.aiReads && <div className={styles.meter} aria-hidden="true"><div className={styles.meterFill} style={{ width: `${fill}%` }} /></div>}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+                <div className="rounded-lg border border-border bg-surface-2 px-4 py-3.5">
+                    <p className="text-[13px] font-bold text-subtle-foreground">AI recipe reads</p>
+                    <p className="mt-0.5 font-semibold tabular-nums" data-testid="ai-reads-usage">{reads ? aiReadsLine(plan) : 'Part of Plus'}</p>
+                    {plan.features.aiReads && <Meter value={fill} className="mt-2.5 h-2" />}
                 </div>
-                <div className={styles.fact}>
-                    <p className={styles.factLabel}>Saved plans and recipes</p>
-                    <p className={styles.factValue}>{plan.historyLimit === null ? 'All of them, on every device' : `Your newest ${plan.historyLimit} of each`}</p>
+                <div className="rounded-lg border border-border bg-surface-2 px-4 py-3.5">
+                    <p className="text-[13px] font-bold text-subtle-foreground">Saved plans and recipes</p>
+                    <p className="mt-0.5 font-semibold">{plan.historyLimit === null ? 'All of them, on every device' : `Your newest ${plan.historyLimit} of each`}</p>
                 </div>
             </div>
 
-            <div className={styles.actions}>
-                {plan.plan === 'plus' || plan.hasBillingAccount
-                    ? <ManageSubscriptionButton primary={plan.plan === 'plus'} />
-                    : null}
-                {plan.plan !== 'plus' && (
-                    <IntentLink href="/plus" className={`btn ${plan.hasBillingAccount ? 'btn-secondary' : 'btn-primary'}`}>
-                        {plan.plan === 'trial' ? 'Keep Plus after the trial' : 'See what Plus adds'}
-                    </IntentLink>
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap gap-3">
+                    {plan.plan === 'plus' || plan.hasBillingAccount
+                        ? <ManageSubscriptionButton primary={plan.plan === 'plus'} />
+                        : null}
+                    {plan.plan !== 'plus' && (
+                        <Button asChild variant={plan.hasBillingAccount ? 'outline' : 'default'}>
+                            <IntentLink href="/plus">{plan.plan === 'trial' ? 'Keep Plus after the trial' : 'See what Plus adds'}</IntentLink>
+                        </Button>
+                    )}
+                </div>
+                {!plan.billingAvailable && plan.plan !== 'plus' && (
+                    <AccountNote>Billing isn&apos;t set up on this site yet, so upgrades are off.</AccountNote>
                 )}
             </div>
-            {!plan.billingAvailable && plan.plan !== 'plus' && (
-                <p className={styles.note}>Billing isn&apos;t set up on this site yet, so upgrades are off.</p>
-            )}
         </section>
     );
 }

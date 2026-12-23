@@ -21,14 +21,12 @@ Feature work is specified in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
       USDA's NDB links: honeycrisp is no longer linked to golden delicious (owner, 2026-11-16;
       `scripts/data/foundation_sr_ndb_unlinked.csv`). The owner kept raw Foundation "Mushroom, portabella" linked to
       SR "Mushrooms, portabella, grilled". SR "Mushrooms, portabella, raw" (NDB 11265) is unlinked and still shows.
-- [ ] **Plus and Stripe (owner: set up the sandbox, then try it).** Built 2026-11-14 and tested with a fake Stripe client
-      only; nothing has called Stripe yet ([docs/STRIPE_PLAN.md §7](docs/STRIPE_PLAN.md#7-testing-locally-no-real-money)).
-      Create the product, both prices, the portal settings and a webhook in the sandbox, set `STRIPE_MODE=test` with
-      the `STRIPE_TEST_*` values, and run one Checkout with `4242 4242 4242 4242` under `stripe listen`. Live keys are
-      refused unless `NODE_ENV=production` and `STRIPE_ALLOW_LIVE=1`, so the live keys in `.env.local` can't charge anyone.
-      Still open: the week planner and plan contaminant check need wrapping in `<PlusGate>` once they land, the
-      privacy policy must mention that Stripe keeps invoices after an account is deleted, and the EU/UK VAT choice
-      (AWS design §3.6).
+- [ ] **Plus and Stripe: one real purchase on the live site, then refund it (owner).** Set up 2026-12-23: product
+      "NutritionDictionary Plus" with `plus_monthly` ($5.99) and `plus_annual` ($39.99), the customer portal (default)
+      and the webhook (six events) exist in both the Stripe sandbox (pointing at dev) and live (pointing at
+      nutritiondictionary.com); the keys and webhook secrets are in SSM for dev and prod. A full sandbox purchase on a
+      local copy passed (Plus on, AI read counted, portal opened). Left: rename the Stripe account's public name
+      (now "NanoNutrition Diary") to NutritionDictionary, then one real $5.99 purchase on the live site and a refund.
 - [ ] **Real AI for recipes (owner: deploy it).** Since 2026-11-15 the code reads with **Google Gemma 3 27B on
       Bedrock, falling back to Amazon Nova Lite v1**, with no Claude
       ([docs/RECIPES.md](docs/RECIPES.md#which-model-reads-what)): pasted text is read by the free built-in reader

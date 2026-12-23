@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { blockedOnWebhookRole } from '@/lib/security/webhook-only';
+import { webhookRoleAnswer } from '@/lib/security/webhook-only';
 
-/** On the Stripe webhook's own function, everything but the webhook is a 404 (lib/security/webhook-only.ts). */
+/**
+ * On the Stripe webhook's own function, everything but the webhook is a 404, except Lambda
+ * Web Adapter's readiness probe, which gets a bare 200 (lib/security/webhook-only.ts).
+ */
 export function proxy(request: NextRequest) {
-    if (blockedOnWebhookRole(request.nextUrl.pathname, process.env.APP_ROLE)) {
-        return new NextResponse('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
-    }
+    const answer = webhookRoleAnswer(request.nextUrl.pathname, request.method, process.env.APP_ROLE, process.env.AWS_LWA_READINESS_CHECK_PATH);
+    if (answer === 'ready') return new NextResponse('ok', { status: 200, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' } });
+    if (answer === 'not_found') return new NextResponse('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     return NextResponse.next();
 }
 

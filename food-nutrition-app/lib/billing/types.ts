@@ -1,5 +1,5 @@
 import type { Entitlements, Feature, Plan } from './entitlements';
-import type { AiReadUsage } from './quota';
+import type { AiReadUsage, PhotoCheckUsage } from './quota';
 
 /** What the browser is told about a plan (as `user.plan` in GET /api/me). No Stripe ids. Safe to import anywhere. */
 export interface PlanSummary {
@@ -11,6 +11,8 @@ export interface PlanSummary {
     hasBillingAccount: boolean;
     /** AI reads this month and today, UTC (photos and unsure pasted recipes). A limit of 0 means none: only paid Plus has them. */
     aiReads: AiReadUsage;
+    /** Photo checks today (UTC), for an account with AI reads; null otherwise. */
+    photoChecks: PhotoCheckUsage | null;
     /** Plans and recipes shown; null is all of them. */
     historyLimit: number | null;
     /** Stripe is configured here, so upgrade buttons work. */

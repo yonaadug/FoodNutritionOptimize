@@ -47,7 +47,7 @@ All prices are USD, us-east-1, and were taken from official pricing pages on **2
 
 ### Proposed price
 
-**Free** (no account required, works offline) + **NutritionDictionary Plus: $5.99/month or $39.99/year** (the annual plan works out to $3.33/mo, 44% off). New accounts get a **14-day "reverse trial" of Plus without a card**, with a capped AI quota. For comparison: Cronometer Gold is $10.99/mo or $59.99/yr, MacroFactor is ~$11.99/mo or $71.99/yr, Eat This Much is ~$59.99/yr, and MyFitnessPal Premium is $19.99/mo or $79.99/yr ([§4](#4-monetization)).
+**Free** (no account required, works offline) + **NutritionDictionary Plus: $5.99/month or $39.99/year** (the annual plan works out to $3.33/mo, 44% off). New accounts get a **14-day "reverse trial" of Plus without a card** (since 2026-11-20 without AI reads; Plus has 100 a month and 20 a day since 2026-12-23). For comparison: Cronometer Gold is $10.99/mo or $59.99/yr, MacroFactor is ~$11.99/mo or $71.99/yr, Eat This Much is ~$59.99/yr, and MyFitnessPal Premium is $19.99/mo or $79.99/yr ([§4](#4-monetization)).
 
 ### The five things that matter most
 

@@ -1,5 +1,5 @@
 import { hasSessionCookie, type AccountDeps } from '@/lib/auth/handlers';
-import { hit } from '@/lib/auth/rate-limit';
+import { slidingHit } from '@/lib/auth/rate-limit';
 import { EntitlementStore } from '@/lib/user-store/entitlements';
 import { AI_BURST_LIMIT, AI_READ_LIMITS, PRICES, type Entitlements, type Plan } from './entitlements';
 import { noticeHeavyUse } from './heavy-use';
@@ -17,7 +17,7 @@ import { loadEntitlements } from './summary';
  *   Plus, payment not settled  403 plus_required (past_due, unpaid, canceled, a stale period)
  *   Plus at the monthly cap    403 ai_quota        (AI_READ_LIMITS.plus.limit a UTC month)
  *   Plus at the daily cap      429 ai_quota_daily  (AI_READ_LIMITS.plus.perDay a UTC day)
- *   Plus, too many at once     429 ai_burst        (AI_BURST_LIMIT, per account, with Retry-After)
+ *   Plus, too many at once     429 ai_burst        (AI_BURST_LIMIT in any minute, per account, with Retry-After)
  *
  * The answer comes only from the session cookie (checked by Better Auth) and the
  * entitlement record on the server, which only the verified Stripe webhook writes.
@@ -47,8 +47,11 @@ export type AiRead =
         userId: string;
         usage: AiReadUsage;
         release: () => Promise<void>;
-        /** The heavy-use notice, if this read set one off. Await it before the response is done (it never rejects, 2 s at most). */
-        notice: Promise<unknown>;
+        /**
+         * Call once the read is final (kept, not given back): emails the owner if this read took the
+         * account past a recommended level. Never rejects, 2 s at most.
+         */
+        notice: () => Promise<boolean>;
     }
     | AiDenial;
 
@@ -105,7 +108,8 @@ export async function reserveAiReadFor(deps: AccountDeps, access: { userId: stri
         return { ok: false, status: 403, code: 'ai_quota', message: aiQuotaMessage(usage), details: { usage, resetsAt: usage.resetsAt } };
     }
     // Per account, in the shared store (RL#ai-burst#<hash>), so it holds across Lambda instances.
-    const burst = await hit(deps.table, 'ai-burst', access.userId, AI_BURST_LIMIT, deps.config.secret, Math.floor(now.getTime() / 1000));
+    // A rolling window: at most AI_BURST_LIMIT.limit in any minute, not just in each clock minute.
+    const burst = await slidingHit(deps.table, 'ai-burst', access.userId, AI_BURST_LIMIT, deps.config.secret, now.getTime());
     if (!burst.allowed) {
         await reservation.release();
         const resetsAt = new Date(now.getTime() + burst.retryAfter * 1000).toISOString();
@@ -114,13 +118,14 @@ export async function reserveAiReadFor(deps: AccountDeps, access: { userId: stri
             details: { resetsAt }, retryAfterSeconds: burst.retryAfter,
         };
     }
-    const notice = access.email
+    const { email } = access;
+    const notice = () => (email
         ? noticeHeavyUse(ents, deps.notifyOwner, {
             userId: access.userId,
-            email: access.email,
+            email,
             interval: access.entitlements.subscription?.interval ?? null,
         }, reservation.usage, now)
-        : Promise.resolve(false);
+        : Promise.resolve(false));
     return { ok: true, userId: access.userId, usage: reservation.usage, release: reservation.release, notice };
 }
 

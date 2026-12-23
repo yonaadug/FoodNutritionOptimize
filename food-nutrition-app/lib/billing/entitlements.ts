@@ -46,7 +46,7 @@ export const AI_READ_LIMITS = {
 /** @deprecated The same numbers as AI_READ_LIMITS, from when only photos were counted. */
 export const PHOTO_LIMITS = AI_READ_LIMITS;
 
-/** At most this many AI reads per account in one fixed window (a script, not a person cooking). */
+/** At most this many AI reads per account in any rolling window of this length (a script, not a person cooking). */
 export const AI_BURST_LIMIT = { limit: 3, windowSeconds: 60 } as const;
 
 /**

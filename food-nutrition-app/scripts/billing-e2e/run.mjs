@@ -223,17 +223,17 @@ try {
     // ------------------------------------------------------------ 3. the paid-AI gate through POST /api/recipes/parse
     // The subscriber's 14-day app trial is long over, so without a good subscription the plan is free.
     await ents.update(trial.userId, r => ({ ...r, trialStartedAt: new Date(Date.now() - 60 * DAY * 1000).toISOString() }));
-    // One account may make AI_BURST_LIMIT AI reads per fixed window (lib/billing/ai-gate.ts). Before a read
-    // that should go through, wait for the next window when this one is used up.
-    const burst = { window: -1, used: 0 };
+    // One account may make AI_BURST_LIMIT AI reads in any rolling window (lib/billing/ai-gate.ts). Before a
+    // read that should go through, wait until the oldest of the last few has left the window.
+    const recent = [];
     const aiSlot = async () => {
-        const window = Math.floor(Date.now() / 1000 / AI_BURST_LIMIT.windowSeconds);
-        if (window !== burst.window) Object.assign(burst, { window, used: 0 });
-        if (burst.used >= AI_BURST_LIMIT.limit) {
-            await new Promise(r => setTimeout(r, ((window + 1) * AI_BURST_LIMIT.windowSeconds * 1000) - Date.now() + 250));
-            Object.assign(burst, { window: window + 1, used: 0 });
+        const windowMs = AI_BURST_LIMIT.windowSeconds * 1000;
+        while (recent.length && recent[0] <= Date.now() - windowMs) recent.shift();
+        if (recent.length >= AI_BURST_LIMIT.limit) {
+            await new Promise(r => setTimeout(r, recent[0] + windowMs - Date.now() + 500));
+            recent.shift();
         }
-        burst.used++;
+        recent.push(Date.now());
     };
     await aiSlot();
     const a = await photo(trial);

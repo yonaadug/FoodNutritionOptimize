@@ -25,7 +25,7 @@ export const LEGAL_EFFECTIVE_DATE = '2026-12-23';
  * to agree again at its next sign-in. Format: date, plus "-draft" while LEGAL_DRAFT.
  */
 export const POLICY_VERSIONS = {
-    terms: '2026-11-20-draft',
+    terms: '2026-12-23-draft',
     privacy: '2026-12-23-draft',
     healthData: '2026-11-14-draft',
 } as const;

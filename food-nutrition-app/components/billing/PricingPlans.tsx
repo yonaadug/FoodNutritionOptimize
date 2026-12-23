@@ -15,7 +15,7 @@ import { ALWAYS_FREE, FEATURE_COPY, FEATURE_ORDER } from '@/lib/billing/features
 import { AI_ALLOWANCE, priceLine, YEARLY_LABEL } from '@/lib/billing/pricing';
 import type { PlanSummary } from '@/lib/billing/types';
 import { cn } from '@/lib/utils';
-import { aiUsageText, ManageSubscriptionButton, planDate } from './PlanSection';
+import { ManageSubscriptionButton, planDate } from './PlanSection';
 import { startCheckout, usePlus } from './usePlus';
 
 /**
@@ -76,14 +76,19 @@ function PlusUsage({ plan }: { plan: PlanSummary }) {
             </Alert>
         );
     }
-    const fill = reads.limit ? Math.min(100, Math.round((reads.used / reads.limit) * 100)) : 0;
     const monthDone = reads.remaining <= 0;
     const dayDone = !monthDone && Boolean(reads.today && reads.today.remaining <= 0);
+    // The bar shows whichever count is the one stopping reads: today's at the daily cap, else the month's.
+    const [used, limit] = dayDone ? [reads.today.used, reads.today.limit] : [reads.used, reads.limit];
+    const fill = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
     return (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-2 px-4 py-3.5" data-testid="pricing-usage">
             <p className="text-[13px] font-bold text-subtle-foreground">Your AI recipe reads</p>
-            <p className="font-semibold tabular-nums">{aiUsageText(reads)} · resets {planDate(reads.resetsAt, false)}</p>
-            <Meter value={fill} className="h-2" />
+            <p className="font-semibold tabular-nums">
+                {reads.used} of {reads.limit} this month <span className="font-normal text-muted-foreground">(resets {planDate(reads.resetsAt, false)})</span>
+                {reads.today && <> · {reads.today.used} of {reads.today.limit} today <span className="font-normal text-muted-foreground">(resets at midnight UTC)</span></>}
+            </p>
+            <Meter value={fill} className="h-2" data-testid="pricing-usage-meter" data-fill={fill} />
             {(monthDone || dayDone) && (
                 <p className="text-sm text-muted-foreground" role="status" data-testid="pricing-usage-cap">
                     {monthDone
@@ -132,7 +137,9 @@ export default function PricingPlans({ initial, signedIn: signedInOnServer, bill
         status = `New accounts get ${TRIAL_DAYS} days of Plus free, with no card. AI recipe reading starts when you subscribe.`;
     } else if (isPlus) {
         action = <ManageSubscriptionButton primary />;
-        status = sub?.currentPeriodEnd
+        status = sub?.paymentProblem && plan?.hasBillingAccount
+            ? 'Your last payment didn\'t go through. Update your card under Manage subscription to keep Plus.'
+            : sub?.currentPeriodEnd
             ? sub.cancelAtPeriodEnd ? `You have Plus until ${planDate(sub.currentPeriodEnd)}.` : `You have Plus. It renews on ${planDate(sub.currentPeriodEnd)}.`
             : 'You have Plus.';
     } else if (subscribed) {
@@ -161,8 +168,8 @@ export default function PricingPlans({ initial, signedIn: signedInOnServer, bill
             <h2 id="plans-title" className="sr-only">Plans</h2>
             {!subscribed && (
                 <ToggleGroup type="single" value={interval} onValueChange={v => { if (v) setPeriod(v as Interval); }} aria-label="Billing period">
-                    <ToggleGroupItem value="month" className="px-4">Monthly</ToggleGroupItem>
-                    <ToggleGroupItem value="year" className="px-4">{YEARLY_LABEL}</ToggleGroupItem>
+                    <ToggleGroupItem value="month" className="h-11 px-4">Monthly</ToggleGroupItem>
+                    <ToggleGroupItem value="year" className="h-11 px-4">{YEARLY_LABEL}</ToggleGroupItem>
                 </ToggleGroup>
             )}
 

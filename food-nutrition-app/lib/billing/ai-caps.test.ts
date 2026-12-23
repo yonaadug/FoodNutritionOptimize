@@ -12,6 +12,7 @@ import {
     AI_BURST_LIMIT, AI_READ_LIMITS, AI_READ_RECOMMENDED, dayKey, monthKey, PHOTO_CHECKS_PER_DAY, type EntitlementRecord,
 } from './entitlements';
 import { readRecipeRequest, type RecipeReadDeps } from './recipe-reads';
+import { planSummary } from './summary';
 
 /**
  * The hard caps on paid Plus (owner decision 2026-12-23), end to end through
@@ -165,10 +166,9 @@ for (const backend of backends) {
             assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date('2027-01-01T00:00:30.000Z'))))).status, 200, 'a new UTC month');
         });
 
-        it(`${AI_BURST_LIMIT.limit} AI reads a minute per account: the next is a 429 ai_burst with Retry-After, and counts nothing`, async () => {
+        it(`${AI_BURST_LIMIT.limit} AI reads in any minute per account: the next is a 429 ai_burst with Retry-After, and counts nothing`, async () => {
             const f = fakes();
             const { cookie, userId, ents } = await account();
-            // All inside one fixed minute window.
             const at = new Date('2026-12-07T09:30:05.000Z');
             for (let i = 0; i < AI_BURST_LIMIT.limit; i++) {
                 assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(at)))).status, 200, `read ${i + 1}`);
@@ -177,15 +177,39 @@ for (const backend of backends) {
             assert.equal(refused.status, 429);
             const body = await refused.json();
             assert.equal(body.code, 'ai_burst');
-            assert.equal(refused.headers.get('retry-after'), '40');
-            assert.match(body.error, /3 AI reads in a minute.*wait 40 seconds/);
+            // A place frees up a minute after the first of the three.
+            assert.equal(refused.headers.get('retry-after'), '45');
+            assert.match(body.error, /3 AI reads in a minute.*wait 45 seconds/);
             const fallback = await (await readRecipeRequest(text(cookie), depsWith(f, fixed(new Date('2026-12-07T09:30:30.000Z'))))).json();
             assert.equal(fallback.provider, 'builtin');
             assert.equal(fallback.aiNote.code, 'ai_burst');
             assert.equal(f.reads, AI_BURST_LIMIT.limit);
             assert.equal(f.checks, AI_BURST_LIMIT.limit);
             assert.equal(await today(ents, userId, at), AI_BURST_LIMIT.limit, 'refused reads are given back');
-            assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date('2026-12-07T09:31:00.000Z'))))).status, 200, 'the next minute');
+            assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date('2026-12-07T09:31:00.000Z'))))).status, 429, 'a new clock minute is not enough');
+            assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date('2026-12-07T09:31:05.001Z'))))).status, 200, 'a minute after the first');
+        });
+
+        it('the window rolls: three just before a minute boundary and three just after are not allowed', async () => {
+            const f = fakes();
+            const { cookie } = await account();
+            for (const t of ['09:40:50', '09:40:55', '09:40:58']) {
+                assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date(`2026-12-07T${t}.000Z`))))).status, 200, t);
+            }
+            for (const t of ['09:41:01', '09:41:10', '09:41:40']) {
+                assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date(`2026-12-07T${t}.000Z`))))).status, 429, t);
+            }
+            assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date('2026-12-07T09:41:50.500Z'))))).status, 200, 'a minute after the first');
+            assert.equal((await readRecipeRequest(photo(cookie), depsWith(f, fixed(new Date('2026-12-07T09:41:51.000Z'))))).status, 429, 'still three in the last minute');
+        });
+
+        it('concurrent reads never get past the burst cap', async () => {
+            const f = fakes();
+            const { cookie } = await account();
+            const at = new Date('2026-12-07T11:00:00.000Z');
+            const results = await Promise.all(Array.from({ length: 6 }, () => readRecipeRequest(photo(cookie), depsWith(f, fixed(at)))));
+            assert.equal(results.filter(r => r.status === 200).length, AI_BURST_LIMIT.limit);
+            assert.ok(results.filter(r => r.status !== 200).every(r => r.status === 429));
         });
 
         it('the burst cap is per account, not per address: another account is unaffected', async () => {
@@ -216,6 +240,9 @@ for (const backend of backends) {
             assert.equal(body.details.resetsAt, '2026-12-10T00:00:00.000Z');
             assert.match(body.error, /^You've sent 20 photos today/);
             assert.equal(f.checks, PHOTO_CHECKS_PER_DAY, 'no 21st photo check');
+            // The plan summary (GET /api/me) says so, so the photo panel can show it instead of the buttons.
+            const summary = await planSummary(h.table, userId, true, new Date('2026-12-09T12:00:00.000Z'));
+            assert.deepEqual(summary.photoChecks, { limit: PHOTO_CHECKS_PER_DAY, used: PHOTO_CHECKS_PER_DAY, resetsAt: '2026-12-10T00:00:00.000Z' });
             assert.equal(await today(ents, userId, new Date('2026-12-09T12:00:00.000Z')), 0, 'the capped photo used no AI read');
             // Pasted text has no photo check, so it still gets AI.
             const read = await (await readRecipeRequest(text(cookie), depsWith(f, clock))).json();
@@ -267,6 +294,32 @@ for (const backend of backends) {
             for (let i = 1; i <= AI_READ_RECOMMENDED.day + 2; i++) await readRecipeRequest(text(cookie), depsWith(f, day2));
             assert.equal(noticesFor(email).length, 3);
             assert.ok(noticesFor(email).every(m => !m.body.includes('undefined')));
+        });
+
+        it('a read that is given back (a photo the check refused) sends no email; the next kept read does', async () => {
+            const refusing = fakes('reject');
+            const ok = fakes();
+            const { cookie, userId, email, ents } = await account();
+            const clock = minutes(new Date('2026-12-18T08:00:00.000Z'));
+            await ents.addUsage(userId, `plus#${monthKey(new Date('2026-12-18T08:00:00.000Z'))}`, AI_READ_RECOMMENDED.month);
+            for (let i = 0; i < 3; i++) {
+                const res = await readRecipeRequest(photo(cookie), depsWith(refusing, clock)).catch((e: unknown) => e);
+                assert.ok(res instanceof AiError && res.code === 'ai_image_rejected');
+            }
+            assert.equal(noticesFor(email).length, 0, 'refused photos gave their reads back, so nothing passed the level');
+            assert.equal((await readRecipeRequest(photo(cookie), depsWith(ok, clock))).status, 200);
+            assert.equal(noticesFor(email).length, 1);
+            assert.match(noticesFor(email)[0].body, /This month \(UTC\): 51 of /);
+        });
+
+        it('a read the model turned down still counts, so it is final and can send the email', async () => {
+            const { cookie, userId, email, ents } = await account();
+            const at = new Date('2026-12-19T08:00:00.000Z');
+            await ents.addUsage(userId, `plus#${monthKey(at)}`, AI_READ_RECOMMENDED.month);
+            const f = fakes();
+            const notFood: AiProvider = { name: 'bedrock', model: 'm', async readRecipe() { throw new AiError('ai_not_food', 'not food'); } };
+            await assert.rejects(readRecipeRequest(text(cookie), depsWith(f, fixed(at), { provider: () => notFood })), { code: 'ai_not_food' });
+            assert.equal(noticesFor(email).length, 1);
         });
 
         it('reads that cross the level together send one email', async () => {

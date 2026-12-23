@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';
 import { signInPath } from '@/lib/auth/next-path';
 import { AI_READ_LIMITS, PRICES } from '@/lib/billing/entitlements';
-import { aiDailyQuotaMessage, aiQuotaMessage } from '@/lib/billing/quota';
+import { aiDailyQuotaMessage, aiQuotaMessage, photoCheckMessage } from '@/lib/billing/quota';
 import { UpgradeCard } from '@/components/ui/upgrade-card';
 import { usePlus } from './usePlus';
 
@@ -67,6 +67,11 @@ export default function PhotoPlusGate({ children }: { children: React.ReactNode 
     if (reads.remaining <= 0) {
         return (
             <UpgradeCard variant="compact" data-testid="photo-quota-gate" description={aiQuotaMessage(reads)} note={PASTE_FREE} />
+        );
+    }
+    if (plan.photoChecks && plan.photoChecks.used >= plan.photoChecks.limit) {
+        return (
+            <UpgradeCard variant="compact" data-testid="photo-quota-gate" data-cap="photo-checks" description={photoCheckMessage(plan.photoChecks, new Date())} />
         );
     }
     if (reads.today && reads.today.remaining <= 0) {

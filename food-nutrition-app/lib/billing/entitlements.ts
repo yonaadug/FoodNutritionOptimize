@@ -128,25 +128,31 @@ export function wrongStripeMode(record: Pick<EntitlementRecord, 'stripeLivemode'
  *   - status `active`. Not `trialing` (no payment yet), not `past_due` (even inside the
  *     3-day Plus grace), and not `unpaid`, `canceled`, `incomplete`, `incomplete_expired`
  *     or `paused`. All of those lose AI at once.
- *   - not past its cancel date, and not more than STALE_PERIOD_DAYS past the end of the
- *     period Stripe last told us about (a missed webhook fails closed).
+ *   - not past its cancel date (or, when cancelling at the period end, past that end), and
+ *     not more than STALE_PERIOD_DAYS past the end of the period Stripe last told us about
+ *     (a missed webhook fails closed).
  *   - made in the Stripe mode this server runs in.
  *
  * The record is written only by the verified Stripe webhook, so nothing the browser sends
  * can change this answer.
  */
 export function paidForAi(
-    record: Pick<EntitlementRecord, 'subscriptionId' | 'subscriptionStatus' | 'cancelAt' | 'currentPeriodEnd' | 'stripeLivemode'>,
+    record: Pick<EntitlementRecord, 'subscriptionId' | 'subscriptionStatus' | 'cancelAt' | 'currentPeriodEnd' | 'stripeLivemode'> & Partial<Pick<EntitlementRecord, 'cancelAtPeriodEnd'>>,
     now: Date,
     stripeMode?: StripeModeName | null,
 ): boolean {
     if (!record.subscriptionId || record.subscriptionStatus !== 'active') return false;
     if (wrongStripeMode(record, stripeMode)) return false;
     const t = now.getTime();
-    if (record.cancelAt && t >= Date.parse(record.cancelAt)) return false;
+    if (record.cancelAt) {
+        const at = Date.parse(record.cancelAt);
+        if (!Number.isFinite(at) || t >= at) return false;
+    }
     if (record.currentPeriodEnd) {
         const end = Date.parse(record.currentPeriodEnd);
         if (!Number.isFinite(end) || t > end + STALE_PERIOD_DAYS * DAY_MS) return false;
+        // Cancelling at the period end: AI stops when the paid period does, even if the webhook is late.
+        if (record.cancelAtPeriodEnd && t >= end) return false;
     }
     return true;
 }

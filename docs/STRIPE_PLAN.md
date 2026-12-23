@@ -1,6 +1,6 @@
 # NutritionDictionary: Stripe Integration Plan
 
-*Generated 2026-11-04 with Stripe's `stripe_implementation_planner` (guide `iguide_61VhbzFAc0bobNT3c41BJBe1RKB2N`, account `acct_1UYAsNBJBe1RKB2N`, live), then adapted to this codebase. Stripe products: **Payments, Billing, Invoicing**. Status: **built 2026-11-14 and tested against a fake Stripe client only** (§5, §7). Nothing has been created in Stripe and the app has never called it.*
+*Generated 2026-11-04 with Stripe's `stripe_implementation_planner` (guide `iguide_61VhbzFAc0bobNT3c41BJBe1RKB2N`, account `acct_1UYAsNBJBe1RKB2N`, live), then adapted to this codebase. Stripe products: **Payments, Billing, Invoicing**. Status: **built 2026-11-14; verified end to end on 2026-12-23 against Stripe's official mock (stripe/stripe-mock) on local production servers** (§5, §7). Nothing has been created in Stripe and the app has never called it. What the owner still has to set up is §10.*
 
 ## 1. What we're building
 
@@ -61,20 +61,24 @@ Do each step in the **sandbox** ("NutritionDictionary sandbox", the `STRIPE_TEST
 1. **Product catalog** → add product **"NutritionDictionary Plus"**.
    - Add a description, and set the tax code to SaaS for personal use. We'll check the exact `txcd_` code at setup.
    - Add two recurring prices: **$5.99 / month** with lookup key `plus_monthly`, and **$39.99 / year** with lookup key `plus_annual`.
-   - With lookup keys, the code can find each price by name in both sandbox and live. Copy the price IDs into `STRIPE_*_PRICE_PLUS_MONTHLY/ANNUAL` as a fallback.
+   - The lookup keys are what the code uses: with no price id set, Checkout asks Stripe for the active prices with lookup keys `plus_monthly` and `plus_annual` (cached 10 minutes). The keys must be exactly these. Setting `STRIPE_*PRICE_PLUS_MONTHLY/ANNUAL` instead (or as well) overrides them; the deployed stack sets neither, so on AWS the lookup keys are required.
 2. **Settings → Billing → Customer portal:**
-   - Turn on: update payment method, invoice history, cancel at **period end**, and switch plans between the two Plus prices (with prorations).
-   - Set the default return URL (`http://localhost:3000/account` while testing).
+   - Turn on: update payment method, invoice history, cancel at **period end** (not immediately), and switch plans between the two Plus prices (add the product with both prices under "Subscriptions → Customers can switch plans", with prorations). Leave pausing off: a paused subscription has no Plus.
+   - Business information: privacy policy `https://nutritiondictionary.com/privacy`, terms `https://nutritiondictionary.com/terms`.
+   - The default return URL can be `https://nutritiondictionary.com/account`; the app sends its own (`<site>/account`) with every session anyway.
+   - Save. The app uses the default configuration unless `STRIPE_PORTAL_CONFIGURATION_ID` (`bpc_…`) is set.
 3. **Settings → Billing → Revenue recovery:** turn on Smart Retries, failed-payment emails, and automatic card updates. After all retries fail, **cancel the subscription**.
 4. **Settings → Billing → Subscriptions and emails:** turn on receipts and upcoming-renewal emails (for the annual plan). Set the default billing mode to **Flexible**.
 5. **Settings → Branding:** add the logo, colours and public business name "NutritionDictionary".
 6. **Tax:** add the head-office address and enable threshold monitoring.
-7. **Webhooks:** create an endpoint, `https://nutritiondictionary.com/api/stripe/webhook` in production. Locally, `stripe listen` forwards events (§7). Subscribe to:
+7. **Webhooks:** create an endpoint, `https://nutritiondictionary.com/api/stripe/webhook` in live (the stack's `StripeWebhookEndpoint` output; CloudFront sends that path to the webhook Lambda). In the sandbox it's `https://dev.nutritiondictionary.com/api/stripe/webhook`. Locally, `stripe listen` forwards events (§7). Subscribe to exactly these six (anything else is acknowledged and ignored):
    - `checkout.session.completed`
    - `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
    - `invoice.paid`, `invoice.payment_failed`
-   - optional: `entitlements.active_entitlement_summary.updated`, if you use Stripe Entitlements to gate features
-8. **API keys:** use a **restricted key** in production. Grant write access only to Checkout Sessions, Customers, Subscriptions and Customer portal sessions, and read access to Prices, Products, Invoices and Events.
+
+   Any API version works (the code reads invoices in both the 2025+ and older shapes, and re-reads every subscription from Stripe); the SDK's `2026-10-28.endive` is the natural choice. Copy the endpoint's **signing secret** (`whsec_…`) into SSM (§10).
+8. **API keys:** use a **restricted key** (`rk_live_…`) in production. The app makes exactly these calls, so grant: **Customers** write, **Checkout Sessions** write, **Customer portal** write, **Subscriptions** write (retrieve, list, cancel), **Prices** read. Nothing else.
+9. **Settings → Checkout (optional but recommended):** if your Dashboard offers "Limit customers to one subscription", turn it on. The app already sends existing subscribers to the portal instead of Checkout, but two Checkout tabs opened before either finished can still make two subscriptions; the webhook logs `billing.duplicate_subscription` when that happens, so you can refund one, and account deletion cancels both.
 
 ## 5. What's built
 
@@ -85,14 +89,15 @@ Server code is in `food-nutrition-app/`. The `stripe` Node SDK is pinned at **23
 | `lib/billing/entitlements.ts` | **The one source of truth.** `entitlementsFor(record, now)` gives `free`, `trial` or `plus` and its features; `has(entitlements, feature)` checks `aiReads`, `unlimitedHistory`, `weekPlanner` or `planContaminants`. Plus means the subscription is `active` or `trialing`, or `past_due` for at most 3 days while Smart Retries run. `aiReads` is stricter (`paidForAi`): only `active`, not past a cancel date, not more than 2 days past the last period end Stripe reported, and from the Stripe mode this server bills in. A subscription from the other mode counts for nothing at all. The trial is 14 days from the first time the app sees the account: a new account's creation, or an older account's first visit after this shipped |
 | `lib/user-store/entitlements.ts` | Storage in the existing single table, on SQLite and DynamoDB: `USER#<id>/ENT`, photo counters, a `STRIPECUS#` pointer for webhooks, and processed `STRIPEEVT#` ids. Tests run on both backends |
 | `lib/billing/stripe-config.ts` | Reads `STRIPE_MODE` and the matching keys, and enforces the **live-key guard** (below) |
-| `lib/billing/checkout.ts` | `POST /api/stripe/checkout { interval: 'month' \| 'year' }` → `{ url }`. Creates the Customer once (Customers v1, with an idempotency key per user and mode), then a subscription Checkout Session. The session sets `customer` and `client_reference_id`, puts `metadata.userId` on the session and the subscription, allows promotion codes, and sends people to `/plus/welcome` on success or back to `/plus` on cancel. A second subscription is refused (409). `POST /api/stripe/portal` → `{ url }` of a Customer Portal session that returns to `/account` |
-| `lib/billing/webhook.ts` | `POST /api/stripe/webhook`. Verifies `Stripe-Signature` on the raw body with the SDK, skips event ids it has already processed, and re-reads the subscription from Stripe on every event, so out-of-order delivery can't leave stale state. Handles `checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid` and `invoice.payment_failed` (which flags "update your card"). A failure returns 500 and isn't marked processed, so Stripe's retry applies it. If the account behind a paid Checkout was deleted meanwhile, the subscription is cancelled |
-| `lib/billing/cancel.ts` | **Account deletion cancels an active subscription first** (`DELETE /api/account`). If Stripe can't be reached, or billing is off, nothing is deleted and the person sees "We couldn't cancel your Plus subscription, so your account hasn't been deleted…". No refund is issued automatically. Stripe keeps the Customer and its invoices for tax records |
+| `lib/billing/checkout.ts` | `POST /api/stripe/checkout { interval: 'month' \| 'year' }` → `{ url }`. Finds the price (the configured id, else the active price with lookup key `plus_monthly` / `plus_annual`), creates the Customer once (Customers v1, with an idempotency key per user and mode), then a subscription Checkout Session. The session sets `customer` and `client_reference_id`, puts `metadata.userId` on the session and the subscription, allows promotion codes, and sends people to `<site>/plus/welcome` on success or back to `<site>/plus` on cancel. Someone who already has an open subscription (active, past_due, unpaid, trialing, incomplete, paused) gets `{ url, portal: true }`, a Customer Portal session, instead of a second subscription. `POST /api/stripe/portal` → `{ url }` of a Customer Portal session that returns to `/account` |
+| `lib/billing/webhook.ts`, `webhook-deps.ts` | `POST /api/stripe/webhook`. Verifies `Stripe-Signature` on the raw body with the SDK, skips event ids it has already processed, and re-reads the subscription from Stripe on every event, so out-of-order delivery can't leave stale state. Handles `checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid` and `invoice.payment_failed` (which flags "update your card", unless the re-read subscription is already in good standing again). A failure returns 500 and isn't marked processed, so Stripe's retry applies it. If the account behind a paid Checkout was deleted meanwhile, the subscription is cancelled. The route needs only the table and the Stripe keys (`webhook-deps.ts`), never the sign-in settings, so it runs on the webhook's own Lambda, which has no `AUTH_SECRET` |
+| `lib/billing/cancel.ts` | **Account deletion cancels every open subscription first** (`DELETE /api/account`): the one on record and any other the customer has at Stripe (two Checkout tabs make two). If Stripe can't be reached, or billing is off, nothing is deleted and the person sees "We couldn't cancel your Plus subscription, so your account hasn't been deleted…"; trying again later works. When the recorded subscription had already ended, the sweep for strays is best effort and never blocks deletion. No refund is issued automatically. Stripe keeps the Customer and its invoices for tax records |
+| `proxy.ts`, `lib/security/webhook-only.ts` | With `APP_ROLE=stripe-webhook` (the webhook Lambda), only `/api/stripe/webhook` reaches the app; everything else is a 404, except Lambda Web Adapter's readiness probe (`GET /api/meta`, which must be a 2xx for the function to start), answered with a bare 200 by the proxy |
 | `lib/billing/quota.ts`, `ai-gate.ts`, `recipe-reads.ts`, `history-limits.ts`, `gate.ts`, `server.ts` | The limits below, plus `requireFeature` / `plusRoute` for Plus-only API routes. `ai-gate.ts` is the check in front of every AI call; `recipe-reads.ts` is `POST /api/recipes/parse` (the route file only wires it up), and is the only code that calls the AI provider |
 | `GET /api/me` | `user.plan`: the plan, trial days left, subscription status, renewal date, cancel state, AI reads used (`aiReads`: 0 of 0 without paid Plus), the history limit, and whether billing is set up. No Stripe ids reach the browser |
 | `app/plus`, `app/plus/welcome`, `components/billing/*` | The `/plus` page, linked from the account menu and every gate. The post-Checkout page that waits for the webhook. The plan panel on `/account` with **Manage subscription**, `PlusGate`, and the photo and history notes |
 
-**Live-key guard.** A live key (`sk_live_`, `rk_live_`) is refused unless `NODE_ENV=production` **and** `STRIPE_ALLOW_LIVE=1`. `npm run dev`, `npm test` and `npm run preview` (a production build, but without the flag) never build a Stripe client with a live key. Checkout, the portal and webhooks answer "billing isn't set up", and the server log says why. A key that doesn't match `STRIPE_MODE` is refused the same way. With no Stripe settings at all, the site works and the upgrade buttons say billing isn't set up.
+**Live-key guard.** A live key (`sk_live_`, `rk_live_`) is refused unless `NODE_ENV=production` **and** `STRIPE_ALLOW_LIVE=1`. `npm run dev`, `npm test` and `npm run preview` (a production build, but without the flag) never build a Stripe client with a live key. Checkout, the portal and webhooks answer "billing isn't set up", and the server log says why. A key that doesn't match `STRIPE_MODE` is refused the same way ("STRIPE_MODE=live but the secret key is a test key. Billing is off until they match."). With no Stripe settings at all, the site works and the upgrade buttons say billing isn't set up. A subscription made in the other mode counts for nothing, and while billing is off an explicit `STRIPE_MODE` still decides which mode that is, so a live site with a broken key never honours a test subscription.
 
 **Gating a Plus feature.** The week planner and the plan contaminant check are marked `// PLUS-GATE: weekPlanner` and `// PLUS-GATE: planContaminants`. Wrap each one like this:
 
@@ -120,7 +125,8 @@ A server component can call `pageHasFeature('weekPlanner')`, and client code can
 - **AI is for paid Plus only (2026-11-20).** Every AI read costs money, so free, trial and signed-out never reach Bedrock. On Gemma 3 27B a read is a fraction of a cent ([BEDROCK_SETUP.md](BEDROCK_SETUP.md)); even at the old worst case (Sonnet, about $0.027 a photo) 50 reads cost $1.35, against at least $3.17 net revenue per payer.
   - **Photos:** signed out is a 401 `sign_in_required`; free or trial a 403 `plus_required` whose message names Plus and whose `details.upgradeUrl` is `/plus`. The check runs before the photo's bytes are read, so a refused upload costs nothing.
   - **Pasted text:** the built-in reader runs for everyone, at $0. When it's sure, no account is even looked up. When it's unsure, paid Plus gets an AI read (counted); everyone else gets the built-in read back with `aiNote` ("may be missing or misread", and a link to `/plus`). No request field, query or header can pick the AI path.
-  - **Plus with a payment problem** (`past_due` in its 3-day grace, a stale period, Stripe `trialing`) keeps the other Plus features, but AI is off and the page points at Manage subscription.
+  - **Plus with a payment problem** (`past_due` in its 3-day grace, a stale period, Stripe `trialing`) keeps the other Plus features, but AI is off and the page points at Manage subscription. `unpaid`, `canceled`, `incomplete`, `incomplete_expired` and `paused` lose Plus and AI together (back to the app trial if it's still running, else free).
+  - **Cancelling** keeps AI until the paid period ends (`cancel_at`, or the period end when `cancel_at_period_end` is set) and not a moment longer, even if the `deleted` webhook is late. Subscribing again restores it as soon as the webhook arrives.
   - The $5/day global cap ([DECISIONS.md](DECISIONS.md)), the per-IP limits (10 a minute, 50 a day) and the budget kill switch stay as backstops. At the daily cap a photo is a 503 `ai_busy`, and unsure text falls back to the built-in read with a note.
 - **How reads are counted.** A read reserves one unit with an atomic increment before the model is called, so parallel requests can't overshoot. It gives the read back if the upload was bad or the model was busy, slow or down. A read the model turned down (not food, refused, a reply that isn't a recipe) still counts, because that call was paid for and could otherwise be repeated for free. A photo the moderation check refused is given back: it never reached the model, and the check can be wrong about food (repeat uploads still meet the per-IP AI limit). A plan refusal (401/403) is never counted.
   - Months are **UTC calendar months** for everyone, resetting at 00:00 UTC on the 1st. A counter then means the same thing on every server, and the reset date is one fact the UI can show.
@@ -152,12 +158,26 @@ International cards add 1.5% and currency conversion adds 1%. Disputes cost $15 
 
 To see an upgrade in a running app without Stripe, deliver a signed fixture to `postWebhook` against your local database, as `lib/billing/webhook.test.ts` does.
 
+**Against stripe-mock, on local production servers (no Stripe account, no network).** `scripts/billing-e2e/run.mjs` runs the whole flow through the real routes of a production build:
+
+```bash
+cd food-nutrition-app
+npm run build
+docker run --rm -d --name stripe-mock -p 12111:12111 stripe/stripe-mock
+node --import ./lib/testing/register.mjs scripts/billing-e2e/run.mjs     # 70 checks; exit 1 on any failure
+docker stop stripe-mock
+```
+
+It starts three servers on one scratch user store: the site on :3840 (test mode, `AI_PROVIDER=mock`), the webhook Lambda as the stack runs it on :3841 (`APP_ROLE=stripe-webhook`, `NODE_ENV=production`, no `AUTH_SECRET`), and a live-mode site whose live key is refused on :3842. Every Stripe call goes to `scripts/billing-e2e/stateful-stripe-mock.mjs`, which first forwards it to stripe-mock (so a parameter Stripe's API spec doesn't accept fails the run) and then answers from state the script sets (stripe-mock alone is stateless, so it can't show a subscription going `past_due`). Webhook events are signed locally with the SDK's `generateTestHeaderString`. It covers Checkout for trial and free accounts (monthly, yearly, prices by lookup key), 401 signed out, subscribers sent to the portal, every webhook event type and status, the paid-AI gate through `POST /api/recipes/parse`, the portal, deletion with Stripe failing, and the webhook role's 404s and readiness probe.
+
+The hook that makes this possible is `STRIPE_TEST_API_BASE=http://localhost:<port>`: the SDK calls that address instead of api.stripe.com. It is honoured only in test mode and only for a loopback address, and refused (billing off, with an owner message) in live mode, with `STRIPE_ALLOW_LIVE` set, or on AWS Lambda. Use a key like `sk_test_abc123` with stripe-mock: it rejects keys with underscores after the prefix.
+
 **In the Stripe sandbox** (never with live keys):
 
 1. In the sandbox, do §4 steps 1–2: the product with both prices, and the Customer Portal settings.
 2. In `food-nutrition-app/.env.local`:
    - set `STRIPE_MODE=test`
-   - fill in `STRIPE_TEST_SECRET_KEY` (`sk_test_…` or `rk_test_…`), `STRIPE_TEST_PRICE_PLUS_MONTHLY` and `STRIPE_TEST_PRICE_PLUS_ANNUAL`
+   - fill in `STRIPE_TEST_SECRET_KEY` (`sk_test_…` or `rk_test_…`). `STRIPE_TEST_PRICE_PLUS_MONTHLY` and `STRIPE_TEST_PRICE_PLUS_ANNUAL` are optional: without them the prices are found by their lookup keys
    - leave `STRIPE_ALLOW_LIVE` unset
 
    The live `STRIPE_*` values can stay: test mode ignores them, and they'd be refused anyway.
@@ -203,12 +223,51 @@ The AWS design proposes **Amazon Cognito** for production. For a laptop-testable
 4. **Managed Payments** later, if you'd rather Stripe handle global tax as merchant of record.
 5. **EU/UK VAT** before selling there (AWS design §3.6): restrict Checkout to US/CA, register for VAT OSS, or use Managed Payments.
 
-## 10. Go-live checklist
+## 10. Go-live checklist (what the owner sets up)
 
-Follow Stripe's [go-live checklist](https://docs.stripe.com/get-started/checklist/go-live). In particular:
-- Recreate the product, prices, portal settings and webhook endpoint in **live**.
-- Store live keys in the production secret store (AWS SSM Parameter Store SecureString), never in the repo or on a laptop. Set `STRIPE_MODE=live` and `STRIPE_ALLOW_LIVE=1` there only.
-- Use a restricted key.
-- Verify the webhook signature secret for the production endpoint.
-- Do one real $5.99 purchase and refund it.
-- Confirm receipts and portal links work on `nutritiondictionary.com`.
+Also follow Stripe's [go-live checklist](https://docs.stripe.com/get-started/checklist/go-live).
+
+**Already in place (nothing to do):**
+- The app: Checkout, portal, webhook, the paid-AI gate, deletion, the live-key guard (§5), verified end to end against stripe-mock (§7).
+- The stack (`docs/aws/infra-example/cdk`): `STRIPE_MODE=live` on prod and `test` on dev; the webhook Lambda (`APP_ROLE=stripe-webhook`, public function URL, only the Stripe secrets and the table); CloudFront routing `/api/stripe/webhook` to it; both functions reading `/nutrition-dictionary/<stage>/stripe/secret-key`, and the webhook function also `/stripe/webhook-secret`, from SSM at cold start (with the IAM grant); the `StripeWebhookEndpoint` output; a `WebhookErrors` alarm. The image sets `NODE_ENV=production`.
+- Prices: none to configure in AWS. The app finds them by lookup key (§4 step 1).
+
+**1. One change to the stack, before the first live deploy.** The live-key guard needs `STRIPE_ALLOW_LIVE=1` next to the live key, and the stack doesn't set it, so prod billing would stay off ("Stripe live keys are refused here" in the log; upgrade buttons say billing isn't set up). In `docs/aws/infra-example/cdk/lib/nutrition-dictionary-stack.ts`, in **both** the `Web` and the `StripeWebhook` function's `environment`, right after `STRIPE_MODE: stripeMode,`:
+
+```ts
+        // The live-key guard (lib/billing/stripe-config.ts): live keys only with this flag, prod only.
+        ...(isProd ? { STRIPE_ALLOW_LIVE: '1' } : {}),
+```
+
+Dev needs nothing: it runs in test mode, which never needs the flag.
+
+**2. In Stripe (live mode; sandbox first for dev, §4):**
+1. Product "NutritionDictionary Plus" with two recurring prices: $5.99/month, lookup key **`plus_monthly`**; $39.99/year, lookup key **`plus_annual`**.
+2. Customer portal (§4 step 2): card updates, invoices, cancel at period end, switching between the two prices; privacy and terms links.
+3. Revenue recovery (§4 step 3): Smart Retries, failed-payment emails; after the last retry, cancel the subscription.
+4. Webhook endpoint **`https://nutritiondictionary.com/api/stripe/webhook`** (dev: `https://dev.nutritiondictionary.com/api/stripe/webhook` in the sandbox) with the six events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Copy its signing secret.
+5. A restricted key (`rk_live_…`): Customers write, Checkout Sessions write, Customer portal write, Subscriptions write, Prices read.
+6. Optional: "Limit customers to one subscription" (§4 step 9), branding, tax threshold monitoring.
+
+**3. In AWS SSM (the prod account; SecureString; `--overwrite` to change one):**
+
+| Parameter | Value | Read by |
+|---|---|---|
+| `/nutrition-dictionary/prod/stripe/secret-key` | the restricted key, `rk_live_…` (or `sk_live_…`) | both functions, as `STRIPE_SECRET_KEY` |
+| `/nutrition-dictionary/prod/stripe/webhook-secret` | the live endpoint's signing secret, `whsec_…` | the webhook function, as `STRIPE_WEBHOOK_SECRET` |
+
+For dev, the same two names under `/nutrition-dictionary/dev/` with the sandbox `rk_test_…`/`sk_test_…` key and the sandbox endpoint's `whsec_…` (they become `STRIPE_TEST_*`).
+
+```bash
+aws ssm put-parameter --profile nd-prod --type SecureString --name /nutrition-dictionary/prod/stripe/secret-key     --value 'rk_live_…'
+aws ssm put-parameter --profile nd-prod --type SecureString --name /nutrition-dictionary/prod/stripe/webhook-secret --value 'whsec_…'
+```
+
+No other variables are needed. Optional ones the stack doesn't set: `STRIPE_PORTAL_CONFIGURATION_ID` (only for a portal configuration other than the default) and `STRIPE_PRICE_PLUS_MONTHLY/ANNUAL` (only to override the lookup keys). Never set `STRIPE_TEST_API_BASE` on a server; it's refused there anyway.
+
+**4. Deploy and check:**
+1. Deploy the stack (it rebuilds the image with the webhook fixes). If the parameters were created after the last deploy, start fresh Lambdas: `aws lambda update-function-configuration --function-name <fn> --description "secrets $(date +%s)"` for both functions.
+2. The web log at cold start says `[secrets] loaded … STRIPE_SECRET_KEY`, and there's no `billing-config` error. `/plus` shows working upgrade buttons.
+3. Buy monthly with a real card. The webhook log (`StripeWebhookLogs`) shows `billing.webhook` lines with `outcome: applied`; `/account` shows Plus and its renewal date; a recipe photo is read. In Stripe, Developers → Webhooks shows 200s.
+4. Manage subscription opens the portal; switch to yearly and back; cancel (the account says when Plus ends). Refund the payment in Stripe.
+5. Receipts arrive, and the portal's links point at `nutritiondictionary.com`.

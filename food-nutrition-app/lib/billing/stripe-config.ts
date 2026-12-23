@@ -15,6 +15,12 @@
  *
  * Any problem leaves billing off and the rest of the site untouched: upgrade buttons say
  * billing isn't set up, and the server log says why.
+ *
+ * STRIPE_TEST_API_BASE (testing only): send Stripe API calls to a mock on this machine,
+ * such as stripe/stripe-mock (`docker run --rm -p 12111:12111 stripe/stripe-mock`), as
+ * http://localhost:12111. It is honoured only in test mode, only for a loopback address,
+ * and never with STRIPE_ALLOW_LIVE set or on AWS Lambda. Anything else turns billing off
+ * with an owner message, so a deployed site can't be pointed at another host.
  */
 
 type Env = Record<string, string | undefined>;
@@ -27,6 +33,8 @@ export interface StripeSettings {
     webhookSecret: string | null;
     prices: { month: string | null; year: string | null };
     portalConfigurationId: string | null;
+    /** Testing only: a loopback Stripe mock to call instead of api.stripe.com (STRIPE_TEST_API_BASE). */
+    apiBase: { protocol: 'http' | 'https'; host: string; port: number } | null;
 }
 
 export type StripeConfig =
@@ -58,6 +66,27 @@ function off(reason: 'not_configured' | 'misconfigured' | 'live_refused', ownerM
     return { ok: false, reason, ownerMessage, publicMessage: BILLING_OFF_MESSAGE };
 }
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** STRIPE_TEST_API_BASE, checked. A string is the reason it's refused. */
+function apiBaseFrom(env: Env, mode: StripeMode): StripeSettings['apiBase'] | string {
+    const raw = value(env, 'STRIPE_TEST_API_BASE');
+    if (!raw) return null;
+    if (mode !== 'test') return 'STRIPE_TEST_API_BASE is for testing against a local Stripe mock and is refused in live mode.';
+    if (env.STRIPE_ALLOW_LIVE || env.AWS_LAMBDA_FUNCTION_NAME) return 'STRIPE_TEST_API_BASE is for testing on this machine and is refused on a production server.';
+    let url: URL;
+    try {
+        url = new URL(raw);
+    } catch {
+        return 'STRIPE_TEST_API_BASE must be a URL such as http://localhost:12111.';
+    }
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !LOOPBACK.has(url.hostname) || (url.pathname !== '/' && url.pathname !== '')) {
+        return 'STRIPE_TEST_API_BASE must be http(s)://localhost:<port> (a Stripe mock on this machine), with no path.';
+    }
+    const protocol = url.protocol === 'https:' ? 'https' : 'http';
+    return { protocol, host: url.hostname.replace(/^\[|\]$/g, ''), port: Number(url.port) || (protocol === 'https' ? 443 : 80) };
+}
+
 export function loadStripeConfig(env: Env = process.env): StripeConfig {
     const mode = (env.STRIPE_MODE?.trim().toLowerCase() || 'test');
     if (mode !== 'test' && mode !== 'live') return off('misconfigured', `STRIPE_MODE must be test or live, not "${mode}".`);
@@ -72,6 +101,8 @@ export function loadStripeConfig(env: Env = process.env): StripeConfig {
         return off('live_refused', 'Stripe live keys are refused here. They are used only with NODE_ENV=production and STRIPE_ALLOW_LIVE=1. '
             + 'To try billing on a laptop, set STRIPE_MODE=test with test keys (docs/STRIPE_PLAN.md §7).');
     }
+    const apiBase = apiBaseFrom(env, mode);
+    if (typeof apiBase === 'string') return off('misconfigured', apiBase);
     return {
         ok: true,
         settings: {
@@ -80,6 +111,7 @@ export function loadStripeConfig(env: Env = process.env): StripeConfig {
             webhookSecret: pick('WEBHOOK_SECRET'),
             prices: { month: pick('PRICE_PLUS_MONTHLY'), year: pick('PRICE_PLUS_ANNUAL') },
             portalConfigurationId: pick('PORTAL_CONFIGURATION_ID'),
+            apiBase,
         },
     };
 }

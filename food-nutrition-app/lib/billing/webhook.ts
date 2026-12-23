@@ -76,15 +76,20 @@ async function userFor(deps: WebhookDeps, customerId: string | null, metadataUse
     return (await liveUser(deps, byPointer)) ?? (await liveUser(deps, metadataUserId));
 }
 
-async function syncSubscription(deps: WebhookDeps, userId: string, subscriptionId: string, extra?: (r: EntitlementRecord) => EntitlementRecord) {
+async function syncSubscription(deps: WebhookDeps, userId: string, subscriptionId: string, extra?: (r: EntitlementRecord, sub: StripeSubscriptionLike) => EntitlementRecord) {
     const api = await deps.stripe.api();
     const sub = await api.subscriptions.retrieve(subscriptionId);
     const now = deps.now?.() ?? new Date();
     const ents = new EntitlementStore(deps.table);
-    await ents.ensure(userId, now);
+    const before = await ents.ensure(userId, now);
+    if (before.subscriptionId && before.subscriptionId !== sub.id && subscriptionGrantsPlus(before, now) && GRANTING.has(sub.status)) {
+        // Two subscriptions at once (say, Checkout finished in two tabs): both charge. Say so, so the
+        // owner can refund one; Stripe's "limit customers to one subscription" setting prevents it.
+        logEvent('billing.duplicate_subscription', { kept: sub.id, other: before.subscriptionId });
+    }
     await ents.update(userId, r => {
         const next = applySubscription(r, sub, now);
-        return extra ? extra(next) : next;
+        return extra ? extra(next, sub) : next;
     });
 }
 
@@ -134,7 +139,12 @@ export async function handleStripeEvent(event: StripeEventLike, deps: WebhookDep
         const userId = await userFor(deps, stripeId(object.customer as string | null));
         if (!userId) return 'ignored';
         const failedAt = event.type === 'invoice.payment_failed' ? iso(event.created) ?? now.toISOString() : null;
-        const mark = (r: EntitlementRecord): EntitlementRecord => ({ ...r, paymentFailedAt: failedAt });
+        // A failure Stripe has since recovered from (the subscription, re-read just now, is in good
+        // standing again) is old news: a late invoice.payment_failed mustn't flag a paid account.
+        const mark = (r: EntitlementRecord, sub?: StripeSubscriptionLike): EntitlementRecord => ({
+            ...r,
+            paymentFailedAt: failedAt && sub && GRANTING.has(sub.status) && r.subscriptionId === sub.id ? null : failedAt,
+        });
         const subscriptionId = invoiceSubscription(object);
         if (subscriptionId) await syncSubscription(deps, userId, subscriptionId, mark);
         else {

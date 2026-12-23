@@ -4,6 +4,7 @@ import {
     aiReadAllowance, entitlementsFor, FEATURES, has, monthKey, nextMonthStart, paidForAi, PAST_DUE_GRACE_DAYS, STALE_PERIOD_DAYS,
     subscriptionGrantsPlus, TRIAL_DAYS, type EntitlementRecord,
 } from './entitlements';
+import { currentStripeMode } from './summary';
 
 const DAY = 86_400_000;
 const start = '2026-11-14T12:00:00.000Z';
@@ -106,6 +107,18 @@ describe('paidForAi: who may use AI (Bedrock)', () => {
         assert.equal(paidForAi(sub({ cancelAt }), after(5)), false);
     });
 
+    it('cancelling at the period end keeps AI to the end of the paid period, and not a moment past it', () => {
+        const currentPeriodEnd = after(10).toISOString();
+        const cancelling = sub({ currentPeriodEnd, cancelAtPeriodEnd: true });
+        assert.equal(paidForAi(cancelling, after(9.99)), true);
+        assert.equal(paidForAi(cancelling, after(10)), false, 'no 2-day stale grace once cancelling');
+        assert.equal(paidForAi(sub({ currentPeriodEnd }), after(10.5)), true, 'renewing: the stale grace still applies');
+        assert.equal(paidForAi(sub({ cancelAt: 'garbage' }), after(1)), false, 'an unreadable cancel date fails closed');
+        // The rest of Plus keeps its own rule: still Plus while Stripe says active.
+        assert.equal(entitlementsFor(cancelling, after(10.5)).plan, 'plus');
+        assert.equal(entitlementsFor(cancelling, after(10.5)).features.weekPlanner, true);
+    });
+
     it(`a period that ended more than ${STALE_PERIOD_DAYS} days ago means a missed renewal: AI stops (fail closed)`, () => {
         const currentPeriodEnd = after(30).toISOString();
         assert.equal(paidForAi(sub({ currentPeriodEnd }), after(29)), true);
@@ -124,6 +137,23 @@ describe('paidForAi: who may use AI (Bedrock)', () => {
         assert.equal(ent.plan, 'free', 'and it is not Plus either');
         assert.equal(ent.subscription, null);
         assert.equal(ent.hasBillingAccount, false);
+    });
+
+    it('a live site whose Stripe key is broken or refused still ignores test-mode subscriptions', () => {
+        // STRIPE_MODE=live, but billing is off (no key, a refused key, a mismatched key).
+        for (const env of [
+            { STRIPE_MODE: 'live' },
+            { STRIPE_MODE: 'live', STRIPE_SECRET_KEY: 'sk_live_x' },
+            { STRIPE_MODE: 'live', STRIPE_SECRET_KEY: 'sk_test_x', NODE_ENV: 'production', STRIPE_ALLOW_LIVE: '1' },
+        ]) {
+            const mode = currentStripeMode(env);
+            assert.equal(mode, 'live', JSON.stringify(env));
+            assert.equal(paidForAi(sub({ stripeLivemode: false }), after(1), mode), false);
+            assert.equal(entitlementsFor(sub({ stripeLivemode: false }), after(30), mode).plan, 'free');
+        }
+        assert.equal(currentStripeMode({ STRIPE_MODE: 'live', STRIPE_SECRET_KEY: 'sk_live_x', NODE_ENV: 'production', STRIPE_ALLOW_LIVE: '1' }), 'live');
+        assert.equal(currentStripeMode({ STRIPE_TEST_SECRET_KEY: 'sk_test_x' }), 'test');
+        assert.equal(currentStripeMode({}), null, 'nothing says: no mode check');
     });
 });
 

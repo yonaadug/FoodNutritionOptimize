@@ -202,6 +202,104 @@ for (const backend of backends) {
             assert.equal(stripe.subscriptions.get(sub.id)?.status, 'canceled');
         });
 
+        it('every Stripe status but active stops AI at once, while the plan follows its own rule', async () => {
+            const userId = await account();
+            await ents.linkCustomer(userId, 'cus_st', false);
+            const sub = subscription({ customer: 'cus_st', metadata: { userId } });
+            stripe.subscriptions.set(sub.id, sub);
+            await deliver(event('customer.subscription.created', sub));
+            const expected: Record<string, string> = {
+                past_due: 'plus', unpaid: 'free', canceled: 'free', incomplete: 'free', incomplete_expired: 'free', paused: 'free', trialing: 'plus',
+            };
+            for (const [status, plan] of Object.entries(expected)) {
+                stripe.subscriptions.set(sub.id, { ...sub, status });
+                assert.equal((await deliver(event('customer.subscription.updated', { ...sub, status }))).status, 200);
+                const now = await planOf(userId);
+                assert.equal(now.features.aiReads, false, `${status}: no AI`);
+                assert.equal(now.plan, plan, `${status}: plan`);
+                assert.equal(now.features.weekPlanner, plan === 'plus', `${status}: week planner follows the plan`);
+                stripe.subscriptions.set(sub.id, sub);
+                await deliver(event('customer.subscription.updated', sub));
+                assert.equal((await planOf(userId)).features.aiReads, true, `resubscribed after ${status}`);
+            }
+        });
+
+        it('cancel at period end keeps AI until the period ends, then a new subscription brings it back', async () => {
+            const userId = await account();
+            await ents.linkCustomer(userId, 'cus_cpe', false);
+            const end = Math.floor(Date.now() / 1000) + 5 * 86_400;
+            const sub = subscription({ customer: 'cus_cpe', metadata: { userId }, periodEnd: end });
+            stripe.subscriptions.set(sub.id, { ...sub, cancel_at_period_end: true, cancel_at: end });
+            await deliver(event('customer.subscription.updated', sub));
+            const record = (await ents.get(userId))!;
+            assert.equal(record.cancelAtPeriodEnd, true);
+            assert.equal(entitlementsFor(record, new Date()).features.aiReads, true, 'until the period end');
+            assert.equal(entitlementsFor(record, new Date(end * 1000 - 60_000)).features.aiReads, true, 'a minute before');
+            assert.equal(entitlementsFor(record, new Date(end * 1000 + 1000)).features.aiReads, false, 'at the end, even before the deleted event');
+            // Stripe's older shape: cancel_at_period_end without cancel_at.
+            const noCancelAt = { ...record, cancelAt: null };
+            assert.equal(entitlementsFor(noCancelAt, new Date(end * 1000 + 1000)).features.aiReads, false, 'no 2-day stale grace when cancelling');
+
+            stripe.subscriptions.set(sub.id, { ...sub, status: 'canceled' });
+            await deliver(event('customer.subscription.deleted', sub));
+            assert.equal((await planOf(userId)).features.aiReads, false);
+            const again = subscription({ customer: 'cus_cpe', metadata: { userId } });
+            stripe.subscriptions.set(again.id, again);
+            await deliver(checkoutCompleted(userId, 'cus_cpe', again.id));
+            const back = await planOf(userId);
+            assert.equal(back.features.aiReads, true, 'resubscribing restores AI');
+            assert.equal((await ents.get(userId))?.subscriptionId, again.id);
+        });
+
+        it('out of order: subscription.created before checkout.session.completed, and a late payment_failed after recovery', async () => {
+            const userId = await account();
+            // Checkout linked the customer when it started (lib/billing/checkout.ts), before any event.
+            await ents.linkCustomer(userId, 'cus_ooo', false);
+            const sub = subscription({ customer: 'cus_ooo', metadata: { userId } });
+            stripe.subscriptions.set(sub.id, sub);
+            await deliver(event('customer.subscription.created', sub));
+            assert.equal((await planOf(userId)).features.aiReads, true);
+            await deliver(checkoutCompleted(userId, 'cus_ooo', sub.id));
+            assert.equal((await planOf(userId)).features.aiReads, true);
+
+            const invoice = { id: 'in_ooo', object: 'invoice', customer: 'cus_ooo', parent: { subscription_details: { subscription: sub.id } } };
+            await deliver(event('invoice.paid', invoice));
+            // A payment_failed from before the card was fixed arrives last; Stripe says active now.
+            await deliver(event('invoice.payment_failed', invoice, { created: Math.floor(Date.now() / 1000) - 3600 }));
+            const plan = await planOf(userId);
+            assert.equal(plan.subscription?.paymentProblem, false, 'not flagged: already paid');
+            assert.equal(plan.features.aiReads, true);
+        });
+
+        it('an unknown customer is acknowledged and ignored: no account is created or changed', async () => {
+            const userId = await account();
+            const sub = subscription({ customer: 'cus_stranger' });
+            stripe.subscriptions.set(sub.id, sub);
+            for (const type of ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted']) {
+                const res = await deliver(event(type, sub));
+                assert.equal(res.status, 200, type);
+            }
+            assert.equal((await deliver(event('invoice.paid', { id: 'in_s', object: 'invoice', customer: 'cus_stranger', subscription: sub.id }))).status, 200);
+            assert.equal((await deliver(event('invoice.payment_failed', { id: 'in_s', object: 'invoice', customer: 'cus_stranger' }))).status, 200);
+            assert.equal(stripe.count('subscriptions.retrieve'), 0, 'nothing read for a stranger');
+            assert.equal(await ents.userIdForCustomer('cus_stranger'), null);
+            assert.equal((await planOf(userId)).plan, 'free');
+        });
+
+        it('the same event twice is one change, even for invoice events', async () => {
+            const userId = await account();
+            await ents.linkCustomer(userId, 'cus_twice', false);
+            const sub = subscription({ customer: 'cus_twice', status: 'past_due' });
+            stripe.subscriptions.set(sub.id, sub);
+            const evt = event('invoice.payment_failed', { id: 'in_t', object: 'invoice', customer: 'cus_twice', subscription: sub.id });
+            assert.equal((await deliver(evt)).status, 200);
+            const first = (await ents.get(userId))!;
+            assert.equal((await (await deliver(evt)).json()).duplicate, true);
+            const second = (await ents.get(userId))!;
+            assert.equal(second.updatedAt, first.updatedAt, 'the record was not written again');
+            assert.equal(stripe.count('subscriptions.retrieve'), 1);
+        });
+
         it('answers 503 when billing is off, and never builds a client for a live key on a laptop', async () => {
             await account();
             const evt = event('customer.subscription.created', subscription({ customer: 'cus_q' }));

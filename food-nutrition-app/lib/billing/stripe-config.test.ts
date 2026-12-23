@@ -115,3 +115,47 @@ describe('live-key guard', () => {
         if (!c.ok) assert.doesNotMatch(c.publicMessage, /STRIPE|key|live/i);
     });
 });
+
+describe('STRIPE_TEST_API_BASE: a local Stripe mock, for testing only', () => {
+    it('test mode on this machine: the SDK is pointed at the mock', () => {
+        const c = loadStripeConfig({ ...testEnv, STRIPE_TEST_API_BASE: 'http://localhost:12111' });
+        assert.ok(c.ok);
+        assert.deepEqual(c.settings.apiBase, { protocol: 'http', host: 'localhost', port: 12111 });
+        const v6 = loadStripeConfig({ ...testEnv, STRIPE_TEST_API_BASE: 'https://[::1]:12112/' });
+        assert.ok(v6.ok);
+        assert.deepEqual(v6.settings.apiBase, { protocol: 'https', host: '::1', port: 12112 });
+        const unset = loadStripeConfig(testEnv);
+        assert.ok(unset.ok);
+        assert.equal(unset.settings.apiBase, null, 'unset: api.stripe.com');
+    });
+
+    it('refused, with billing off and an owner message, anywhere it could matter', () => {
+        for (const env of [
+            { ...testEnv, STRIPE_TEST_API_BASE: 'https://api.example.com' },
+            { ...testEnv, STRIPE_TEST_API_BASE: 'http://10.0.0.5:12111' },
+            { ...testEnv, STRIPE_TEST_API_BASE: 'http://localhost:12111/v1' },
+            { ...testEnv, STRIPE_TEST_API_BASE: 'not a url' },
+            { ...testEnv, STRIPE_TEST_API_BASE: 'http://localhost:12111', STRIPE_ALLOW_LIVE: '1' },
+            { ...testEnv, STRIPE_TEST_API_BASE: 'http://localhost:12111', AWS_LAMBDA_FUNCTION_NAME: 'web' },
+            { STRIPE_MODE: 'live', STRIPE_SECRET_KEY: LIVE_KEY, NODE_ENV: 'production', STRIPE_ALLOW_LIVE: '1', STRIPE_TEST_API_BASE: 'http://localhost:12111' },
+        ]) {
+            const c = loadStripeConfig(env);
+            assert.equal(c.ok, false, JSON.stringify(env));
+            if (!c.ok) {
+                assert.equal(c.reason, 'misconfigured');
+                assert.match(c.ownerMessage, /STRIPE_TEST_API_BASE/);
+            }
+        }
+    });
+});
+
+describe('a key that doesn\'t match STRIPE_MODE turns billing off with a clear owner message', () => {
+    it('names the mode and the kind of key', () => {
+        const a = loadStripeConfig({ STRIPE_MODE: 'live', STRIPE_SECRET_KEY: TEST_KEY, NODE_ENV: 'production', STRIPE_ALLOW_LIVE: '1' });
+        assert.equal(a.ok, false);
+        if (!a.ok) assert.equal(a.ownerMessage, 'STRIPE_MODE=live but the secret key is a test key. Billing is off until they match.');
+        const b = loadStripeConfig({ STRIPE_MODE: 'test', STRIPE_TEST_SECRET_KEY: LIVE_RESTRICTED });
+        assert.equal(b.ok, false);
+        if (!b.ok) assert.equal(b.ownerMessage, 'STRIPE_MODE=test but the secret key is a live key. Billing is off until they match.');
+    });
+});

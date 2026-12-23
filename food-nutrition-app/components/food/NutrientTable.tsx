@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { Food } from '@/lib/food-types';
 import IntentLink from '@/components/ui/IntentLink';
 import { cardVariants } from '@/components/ui/card';
@@ -71,7 +71,7 @@ export default function NutrientTable({ food, grams, servingLabel }: { food: Foo
                 <p className="text-sm text-muted-foreground" data-testid="older-entry-note">
                     <span aria-hidden="true">† </span>
                     Values marked † are {OLDER_ENTRY_NOTE}, because the newest entry has no measurement for them.{' '}
-                    {olderIds.map((id, i) => <span key={id}>{i > 0 && ', '}<IntentLink href={`/food/${id}`}>See the older entry</IntentLink></span>)}
+                    {olderIds.map((id, i) => <Fragment key={id}>{i > 0 && ', '}<IntentLink href={`/food/${id}`}>See the older entry</IntentLink></Fragment>)}
                     {' · '}<IntentLink href="/methodology#older-entries">Why we do this</IntentLink>
                 </p>
             )}

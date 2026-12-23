@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { dataSourceLabel, displayFoodName, hasCoreData, nv, splitFoodName } from '@/components/planner/nutrients';
 import FoodCard, { FOOD_GRID } from '@/components/explore/FoodCard';
 import { DatasetBadge, LimitedDataBadge } from '@/components/explore/FoodResultRow';
-import Breadcrumb from '@/components/food/Breadcrumb';
+import Breadcrumb from '@/components/ui/breadcrumb';
 import FoodDetail from '@/components/food/FoodDetail';
 import { FOOD_MOLECULES, moleculesFor, PageDecor } from '@/components/decor';
 import PageContainer from '@/components/shell/PageContainer';
@@ -146,7 +146,7 @@ export default async function FoodPage({ params }: PageProps<'/food/[id]'>) {
                     <div>
                         <dt>FDC ID</dt>
                         <dd>
-                            <a href={fdcUrl(food.fdc_id)} target="_blank" rel="noreferrer">
+                            <a href={fdcUrl(food.fdc_id)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 text-primary underline underline-offset-2">
                                 {food.fdc_id} <Icon name="external" size={13} className="align-[-2px]" /><span className="sr-only"> (opens USDA FoodData Central in a new tab)</span>
                             </a>
                         </dd>
@@ -194,7 +194,7 @@ export default async function FoodPage({ params }: PageProps<'/food/[id]'>) {
                             <dt>Same food elsewhere</dt>
                             <dd>
                                 {related.equivalents.map((f, i) => (
-                                    <span key={f.id}>{i > 0 && ', '}<IntentLink href={foodPath(f)}>{dataSourceLabel(f.data_type) ?? f.description}</IntentLink></span>
+                                    <span key={f.id}>{i > 0 && ', '}<IntentLink href={foodPath(f)} className="inline-flex min-h-11 items-center text-primary underline underline-offset-2">{dataSourceLabel(f.data_type) ?? f.description}</IntentLink></span>
                                 ))}
                             </dd>
                         </div>

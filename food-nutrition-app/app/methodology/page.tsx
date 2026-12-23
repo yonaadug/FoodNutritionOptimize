@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { PageDecor } from '@/components/decor';
-import { Breadcrumb, PROSE, TABLE_SCROLL } from '@/components/legal/prose';
+import Breadcrumb from '@/components/ui/breadcrumb';
+import { PROSE, TABLE_SCROLL } from '@/components/legal/prose';
 import PageContainer from '@/components/shell/PageContainer';
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export default function MethodologyPage() {
     return (
         <PageContainer className="flex flex-col gap-8 pt-10 pb-16 md:pt-14">
             <PageDecor molecules={['vitamin-c', 'folate', 'vitamin-a', 'vitamin-b6']} />
-            <Breadcrumb current="How we source our data" />
+            <Breadcrumb items={[{ label: 'Foods', href: '/' }, { label: 'How we source our data' }]} />
 
             <article className={PROSE}>
                 <h1 className="mb-6 text-[2.5rem] leading-[1.05] tracking-[-0.02em] md:text-[3.25rem]">How we show contaminants in food</h1>

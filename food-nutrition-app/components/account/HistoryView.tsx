@@ -200,7 +200,7 @@ function HistoryRow({ item, onRemove }: { item: HistoryItem; onRemove: () => voi
         <li className="flex items-start gap-3 border-b border-border py-3.5 last:border-b-0">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 {isSafeHref(item.href)
-                    ? <IntentLink href={item.href} className={cn(title, 'no-underline hover:text-primary hover:underline')}>{item.title}</IntentLink>
+                    ? <IntentLink href={item.href} className={cn(title, 'relative no-underline after:absolute after:inset-x-0 after:-inset-y-2.5 hover:text-primary hover:underline')}>{item.title}</IntentLink>
                     : <span className={title}>{item.title}</span>}
                 <p className="text-[13px] text-subtle-foreground">{shortDate(item.updatedAt)}</p>
                 {facts.length > 0 && (

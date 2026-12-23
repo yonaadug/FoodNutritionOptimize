@@ -1,4 +1,3 @@
-import IntentLink from '@/components/ui/IntentLink';
 import { cn } from '@/lib/utils';
 
 /**
@@ -28,16 +27,4 @@ export const PROSE = cn(
 );
 
 /** The scroller around a wide table, so the page never scrolls sideways. Focusable, for keyboard scrolling. */
-export const TABLE_SCROLL = 'my-6 overflow-x-auto rounded-xl border border-border bg-card shadow-card focus-visible:ring-[3px] focus-visible:ring-ring/35';
-
-/** "Foods › This page" above a reading page's title (COMPONENTS.md, "Breadcrumb"). */
-export function Breadcrumb({ current }: { current: string }) {
-    return (
-        <nav aria-label="Breadcrumb">
-            <ol className="flex flex-wrap gap-1.5 text-sm text-subtle-foreground [&>li+li]:before:mr-1.5 [&>li+li]:before:content-['›']">
-                <li><IntentLink href="/" className="text-muted-foreground no-underline hover:text-primary hover:underline">Foods</IntentLink></li>
-                <li aria-current="page" className="font-semibold text-foreground">{current}</li>
-            </ol>
-        </nav>
-    );
-}
+export const TABLE_SCROLL = 'my-6 overflow-x-auto rounded-xl border border-border bg-card shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';

@@ -35,7 +35,7 @@ const ingredientCount = (n: number) => `${n} ${n === 1 ? 'ingredient' : 'ingredi
 /** A card title: Fraunces, 22px. */
 const CARD_TITLE = 'font-heading text-[22px] leading-tight font-semibold text-foreground';
 /** A <label> around a hidden file input, drawn as a button; the ring shows when the input has keyboard focus. */
-const FILE_BUTTON = 'cursor-pointer has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/45 has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-background';
+const FILE_BUTTON = 'cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background';
 
 interface Props {
     error: string | null;
@@ -149,7 +149,7 @@ export default function RecipeStart({ error, errorCode = null, text, onTextChang
                             <li key={r.id} className="flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pr-2 pl-1.5 shadow-card">
                                 <button
                                     type="button"
-                                    className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/45"
+                                    className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                                     onClick={() => onOpenRecent(r)}
                                 >
                                     <span className="truncate font-heading text-lg font-semibold">{r.title}</span>

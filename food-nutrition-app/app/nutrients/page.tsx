@@ -3,7 +3,7 @@ import { connection } from 'next/server';
 import { sortableNutrients } from '@/lib/db';
 import { nutrientName, nutrientSlug, nutrientUnitOf, dailyValueOf, fmt } from '@/lib/food-page';
 import { PageDecor } from '@/components/decor';
-import Breadcrumb from '@/components/food/Breadcrumb';
+import Breadcrumb from '@/components/ui/breadcrumb';
 import LinkGrid from '@/components/food/LinkGrid';
 import PageContainer from '@/components/shell/PageContainer';
 

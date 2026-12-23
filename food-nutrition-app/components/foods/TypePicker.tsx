@@ -58,13 +58,12 @@ function spokenKcal(t: FoodTypeOption): string {
     return t.calories === null ? 'calories not measured' : `${fmt(t.calories, 0)} kcal per 100 grams`;
 }
 
-/** A small spinning circle for "loading" (the text beside it says what's happening). */
-
 /** One type in the picker: a link (open its page) or a toggle (add it to a list). On phones the label takes its own line. */
 const TYPE_ITEM = cn(
     'grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 rounded-sm border border-transparent bg-transparent px-2.5 py-2',
     'text-left text-[15px] leading-snug text-inherit no-underline outline-none',
-    'hover:not-disabled:border-border hover:not-disabled:bg-card focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-ring/45',
+    'hover:not-disabled:border-border hover:not-disabled:bg-card focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+    // Inset ring: the list scrolls (overflow-y: auto), which would clip a ring drawn outside the row.
     'disabled:cursor-default disabled:text-muted-foreground aria-[current=page]:text-muted-foreground',
     'max-sm:flex max-sm:flex-wrap max-sm:gap-x-2.5',
 );

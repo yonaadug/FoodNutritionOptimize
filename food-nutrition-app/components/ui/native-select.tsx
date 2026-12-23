@@ -24,7 +24,7 @@ function NativeSelect({
         data-size={size}
         className={cn(
           "h-11 w-full min-w-0 appearance-none truncate rounded-md border-[1.5px] border-input bg-card py-2 pr-10 pl-3.5 text-base text-foreground transition-[color,border-color,box-shadow] outline-none hover:border-subtle-foreground/50 disabled:pointer-events-none disabled:cursor-not-allowed data-[size=sm]:h-9 data-[size=sm]:py-1 data-[size=sm]:text-[15px]",
-          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30",
+          "focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring",
           "aria-invalid:border-destructive aria-invalid:ring-destructive/25",
           className
         )}

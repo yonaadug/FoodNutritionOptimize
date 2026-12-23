@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { getCategories } from '@/lib/db';
 import { PageDecor } from '@/components/decor';
-import Breadcrumb from '@/components/food/Breadcrumb';
+import Breadcrumb from '@/components/ui/breadcrumb';
 import LinkGrid from '@/components/food/LinkGrid';
 import PageContainer from '@/components/shell/PageContainer';
 

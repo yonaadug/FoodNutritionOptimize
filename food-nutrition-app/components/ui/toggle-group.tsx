@@ -73,7 +73,7 @@ function ToggleGroupItem({
         }),
         "w-auto min-w-0 shrink-0 focus:z-10 focus-visible:z-10",
         (context.variant || variant) !== "outline" &&
-          "h-9 hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm",
+          "relative h-9 before:absolute before:inset-x-0 before:-inset-y-1 hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm",
         "data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-full data-[spacing=0]:last:rounded-r-full data-[spacing=0]:data-[variant=outline]:border-l-0 data-[spacing=0]:data-[variant=outline]:first:border-l",
         className
       )}

@@ -40,7 +40,7 @@ const styles = {
     marker: 'absolute -top-[3px] -bottom-[3px] -ml-0.5 w-1 rounded-[2px] bg-foreground shadow-[0_0_0_2px_var(--card)]',
     explanation: 'mt-1.5 text-[15px] leading-normal text-foreground [overflow-wrap:anywhere]',
     servings: 'mt-0.5 text-sm leading-snug text-muted-foreground',
-    details: 'mt-1 text-sm [&>summary]:cursor-pointer [&>summary]:rounded-sm [&>summary]:py-2.5 [&>summary]:font-semibold [&>summary]:text-primary [&>summary:hover]:text-primary-hover',
+    details: 'mt-1 text-sm [&>summary]:cursor-pointer [&>summary]:rounded-sm [&>summary]:flex [&>summary]:min-h-11 [&>summary]:items-center [&>summary]:py-3 [&>summary]:font-semibold [&>summary]:text-primary [&>summary:hover]:text-primary-hover',
     detailsBody: 'mt-1 leading-normal text-muted-foreground [&_a]:text-primary [&_a]:underline [&_p+p]:mt-1',
     facts: 'm-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 [&_dd]:m-0 [&_dd]:text-right [&_dd]:font-semibold [&_dd]:text-foreground [&_dd]:tabular-nums',
     block: 'mt-3',
@@ -300,7 +300,7 @@ function ItemRow({ item }: { item: ContaminantItem }) {
                                 <ul className={styles.list}>
                                     {item.sources.map(s => (
                                         <li key={s.id}>
-                                            <a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>
+                                            <a href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center">{s.name}</a>
                                             <span className={styles.muted}> ({s.publisher}, {s.year})</span>
                                         </li>
                                     ))}
@@ -431,7 +431,7 @@ export default function ContaminantPanel({ fdcId, servingGrams }: { fdcId: numbe
                         <li>Microplastics, particles per serving: low under 10, moderate 10-50, elevated 50-200, high 200 or more. This compares studied foods and is not a safety rating.</li>
                     </ul>
                     <p>Similar foods share one set of measurements, so large and medium eggs use the same egg testing. Dried and cooked forms are scaled for water content where that is reasonable.</p>
-                    <p><IntentLink href={report.methodologyUrl}>Read the full methodology and all sources</IntentLink></p>
+                    <p><IntentLink href={report.methodologyUrl} className="inline-flex min-h-11 items-center text-primary underline">Read the full methodology and all sources</IntentLink></p>
                 </div>
             </details>
             <p className={styles.disclaimer}>{report.disclaimer}</p>

@@ -137,7 +137,7 @@ export async function postCheckout(request: Request, deps: BillingDeps): Promise
         subscription_data: { metadata: { userId: user.id } },
         allow_promotion_codes: true,
         success_url: `${base}/plus/welcome?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${base}/plus`,
+        cancel_url: `${base}/pricing`,
     }));
     if (!session.url) throw new AccountError(502, 'billing_unavailable', PROVIDER_DOWN);
     logEvent('billing.checkout_started', { user: pseudonym(user.id, deps.config.secret), interval, mode: settings.mode });

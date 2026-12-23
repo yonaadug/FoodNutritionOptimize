@@ -5,8 +5,12 @@ import type { ItemKey, SingleTable, TableItem } from './table';
  * Plan storage on the single table (docs/ACCOUNTS.md, "Storage"):
  *
  *   USER#<id>          ENT                     the entitlement record (lib/billing/entitlements.ts)
- *   USER#<id>          USAGE#photo#<counter>   AI reads (photos and unsure pasted text): plus#yyyy-mm. Older
- *                                             free#yyyy-mm and trial counters are left to expire; TTL 400 days
+ *   USER#<id>          USAGE#photo#<counter>   AI reads (photos and unsure pasted text): plus#yyyy-mm (the month)
+ *                                             and plus#yyyy-mm-dd (the day). Older free#yyyy-mm and trial
+ *                                             counters are left to expire; TTL 400 days (days: 40)
+ *   USER#<id>          USAGE#photo-check#<day> photo checks (Rekognition calls), yyyy-mm-dd; TTL 40 days
+ *   USER#<id>          USAGE#notice#<what>     a marker that the owner was told about heavy use
+ *                                             (heavy-month#yyyy-mm, heavy-day#yyyy-mm-dd); TTL 400 / 40 days
  *   STRIPECUS#<cus>    STRIPECUS               pointer from a Stripe customer to the user (webhooks)
  *   STRIPEEVT#<evt>    STRIPEEVT               a processed webhook event (idempotency); TTL 30 days
  *
@@ -19,13 +23,17 @@ import type { ItemKey, SingleTable, TableItem } from './table';
 export const ENT_SK = 'ENT';
 export const USAGE_PREFIX = 'USAGE#';
 const PHOTO_USAGE = `${USAGE_PREFIX}photo#`;
-const USAGE_TTL_SECONDS = 400 * 86_400;
+export const USAGE_TTL_SECONDS = 400 * 86_400;
+/** Daily counters and markers only need to outlive their day; 40 days keeps a month of them for support. */
+export const DAILY_TTL_SECONDS = 40 * 86_400;
 const EVENT_TTL_SECONDS = 30 * 86_400;
 
 const entKey = (userId: string): ItemKey => ({ PK: `USER#${userId}`, SK: ENT_SK });
 const customerKey = (customerId: string): ItemKey => ({ PK: `STRIPECUS#${customerId}`, SK: 'STRIPECUS' });
 const eventKey = (eventId: string): ItemKey => ({ PK: `STRIPEEVT#${eventId}`, SK: 'STRIPEEVT' });
 const usageKey = (userId: string, counter: string): ItemKey => ({ PK: `USER#${userId}`, SK: `${PHOTO_USAGE}${counter}` });
+/** Any other per-account counter or marker under USAGE# (exported with the account, deleted with it). */
+const counterKey = (userId: string, name: string): ItemKey => ({ PK: `USER#${userId}`, SK: `${USAGE_PREFIX}${name}` });
 
 const RECORD_FIELDS = [
     'trialStartedAt', 'stripeCustomerId', 'stripeLivemode', 'subscriptionId', 'subscriptionStatus', 'priceId', 'interval',
@@ -117,8 +125,30 @@ export class EntitlementStore {
     }
 
     /** Atomic add; returns the new count. */
-    addUsage(userId: string, counter: string, by: number): Promise<number> {
-        return this.table.increment(usageKey(userId, counter), by, USAGE_TTL_SECONDS);
+    addUsage(userId: string, counter: string, by: number, ttlSeconds: number = USAGE_TTL_SECONDS): Promise<number> {
+        return this.table.increment(usageKey(userId, counter), by, ttlSeconds);
+    }
+
+    // ---- other per-account counters and markers (USAGE#<name>) ----
+
+    async count(userId: string, name: string): Promise<number> {
+        const item = await this.table.get(counterKey(userId, name));
+        return typeof item?.count === 'number' ? item.count : 0;
+    }
+
+    /** Atomic add; returns the new count. */
+    addCount(userId: string, name: string, by: number, ttlSeconds: number): Promise<number> {
+        return this.table.increment(counterKey(userId, name), by, ttlSeconds);
+    }
+
+    /**
+     * Write a marker once. True for the one caller that wrote it; false when it was already
+     * there, so concurrent requests agree on who does the thing it marks.
+     */
+    async claimMarker(userId: string, name: string, ttlSeconds: number, now: Date = new Date()): Promise<boolean> {
+        const key = counterKey(userId, name);
+        if (await this.table.get(key)) return false;
+        return this.table.put({ ...key, count: 1, at: now.toISOString(), expiresAt: Math.floor(Date.now() / 1000) + ttlSeconds }, { ifNotExists: true });
     }
 
     // ---- webhook idempotency ----

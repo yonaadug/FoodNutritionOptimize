@@ -35,7 +35,7 @@ export default function SignedInMenu({ user, current, pathname }: { user: Curren
                 <DropdownMenuItem asChild><IntentLink href="/account" aria-current={here('/account')}>Account</IntentLink></DropdownMenuItem>
                 <DropdownMenuItem asChild><IntentLink href="/account/history" aria-current={here('/account/history')}>History</IntentLink></DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                    <IntentLink href="/plus" aria-current={here('/plus')}>{user.plan?.plan === 'plus' ? 'Your Plus plan' : 'Plus'}</IntentLink>
+                    <IntentLink href="/pricing" aria-current={here('/pricing')}>{user.plan?.plan === 'plus' ? 'Your Plus plan' : 'Plus'}</IntentLink>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => { void onSignOut(); }}>Sign out</DropdownMenuItem>

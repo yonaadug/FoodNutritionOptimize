@@ -39,7 +39,7 @@ const FILE_BUTTON = 'cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visi
 
 interface Props {
     error: string | null;
-    /** The API's error code, so a Plus-only refusal can link to /plus. */
+    /** The API's error code, so a Plus-only refusal can link to /pricing. */
     errorCode?: string | null;
     /** What's in the paste box. Kept by the page, so a failed or cancelled read doesn't lose it. */
     text: string;
@@ -78,7 +78,7 @@ export default function RecipeStart({ error, errorCode = null, text, onTextChang
                     <Icon name="alert" size={18} />
                     <AlertDescription className="block text-foreground">
                         {error}
-                        {errorCode === 'plus_required' && <> <IntentLink href="/plus">See what Plus adds</IntentLink></>}
+                        {errorCode === 'plus_required' && <> <IntentLink href="/pricing">See what Plus adds</IntentLink></>}
                     </AlertDescription>
                 </Alert>
             )}

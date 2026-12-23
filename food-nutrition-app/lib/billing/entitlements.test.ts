@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    aiReadAllowance, entitlementsFor, FEATURES, has, monthKey, nextMonthStart, paidForAi, PAST_DUE_GRACE_DAYS, STALE_PERIOD_DAYS,
+    AI_BURST_LIMIT, AI_READ_LIMITS, AI_READ_RECOMMENDED, aiReadAllowance, dayKey, entitlementsFor, FEATURES, has, monthKey, nextDayStart, nextMonthStart,
+    paidForAi, PAST_DUE_GRACE_DAYS, PHOTO_CHECKS_PER_DAY, STALE_PERIOD_DAYS,
     subscriptionGrantsPlus, TRIAL_DAYS, type EntitlementRecord,
 } from './entitlements';
 import { currentStripeMode } from './summary';
@@ -163,13 +164,28 @@ describe('AI read allowance', () => {
         assert.equal(aiReadAllowance(entitlementsFor(record(), after(1)), after(1)).limit, 0);
     });
 
-    it('paid Plus: 50 a month, counted per UTC calendar month', () => {
+    it('paid Plus: 100 a month and 20 a day, counted per UTC calendar month and day', () => {
+        assert.equal(AI_READ_LIMITS.plus.limit, 100, 'owner decision 2026-12-23');
+        assert.equal(AI_READ_LIMITS.plus.perDay, 20);
+        assert.equal(AI_BURST_LIMIT.limit, 3);
+        assert.equal(AI_BURST_LIMIT.windowSeconds, 60);
+        assert.equal(PHOTO_CHECKS_PER_DAY, 20);
+        assert.deepEqual(AI_READ_RECOMMENDED, { month: 50, day: 10 });
         const ent = entitlementsFor(record({ subscriptionId: 'sub_1', subscriptionStatus: 'active' }), after(30));
         const a = aiReadAllowance(ent, after(30));
-        assert.equal(a.limit, 50);
+        assert.equal(a.limit, 100);
         assert.equal(a.period, 'month');
         assert.equal(a.counter, 'plus#2026-12');
         assert.equal(a.resetsAt, '2027-01-01T00:00:00.000Z');
+        assert.equal(a.day.limit, 20);
+        assert.equal(a.day.counter, `plus#${after(30).toISOString().slice(0, 10)}`);
+        assert.equal(a.day.resetsAt, nextDayStart(after(30)).toISOString());
+    });
+
+    it('a yearly subscription has the same monthly cap', () => {
+        const monthly = entitlementsFor(record({ subscriptionId: 'sub_m', subscriptionStatus: 'active', interval: 'month' }), after(30));
+        const yearly = entitlementsFor(record({ subscriptionId: 'sub_y', subscriptionStatus: 'active', interval: 'year' }), after(30));
+        assert.deepEqual(aiReadAllowance(yearly, after(30)), aiReadAllowance(monthly, after(30)));
     });
 
     it('Plus that is past_due: none, though the plan is still Plus', () => {
@@ -184,5 +200,13 @@ describe('AI read allowance', () => {
         assert.equal(monthKey(at('2026-12-31T23:30:00.000-05:00')), '2027-01');
         assert.equal(nextMonthStart(at('2026-12-15T00:00:00.000Z')).toISOString(), '2027-01-01T00:00:00.000Z');
         assert.equal(nextMonthStart(at('2027-02-28T10:00:00.000Z')).toISOString(), '2027-03-01T00:00:00.000Z');
+    });
+
+    it('days roll over at midnight UTC too', () => {
+        assert.equal(dayKey(at('2026-12-23T23:59:59.999Z')), '2026-12-23');
+        assert.equal(dayKey(at('2026-12-24T00:00:00.000Z')), '2026-12-24');
+        assert.equal(dayKey(at('2026-12-23T20:00:00.000-05:00')), '2026-12-24');
+        assert.equal(nextDayStart(at('2026-12-23T08:00:00.000Z')).toISOString(), '2026-12-24T00:00:00.000Z');
+        assert.equal(nextDayStart(at('2026-12-31T23:00:00.000Z')).toISOString(), '2027-01-01T00:00:00.000Z');
     });
 });

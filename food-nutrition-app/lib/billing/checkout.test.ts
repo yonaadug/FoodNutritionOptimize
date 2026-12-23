@@ -80,7 +80,7 @@ for (const backend of backends) {
             assert.deepEqual(params.line_items, [{ price: 'price_test_annual', quantity: 1 }]);
             assert.equal(params.subscription_data.metadata.userId, userId);
             assert.equal(params.success_url, 'http://localhost:3604/plus/welcome?session_id={CHECKOUT_SESSION_ID}');
-            assert.equal(params.cancel_url, 'http://localhost:3604/plus');
+            assert.equal(params.cancel_url, 'http://localhost:3604/pricing');
             assert.equal(params.customer_email, undefined, 'customer, not customer_email');
 
             await checkout(deps, cookie, { interval: 'month' });

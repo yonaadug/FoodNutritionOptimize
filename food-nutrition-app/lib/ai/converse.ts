@@ -42,8 +42,15 @@ export interface ConverseResponse {
 /** Sends one Converse request. The real one (converseSend) maps SDK errors to AiError. */
 export type ConverseSend = (request: ConverseRequest, options: { signal?: AbortSignal }) => Promise<ConverseResponse>;
 
-/** Readers wrote 250 to 500 output tokens for a 10-ingredient card; 60 ingredients fit easily. */
-const MAX_TOKENS = 4096;
+/**
+ * The most a read may write. Measured (lib/ai/output-budget.test.ts, from the 2026-11-15
+ * benchmark): Gemma 3 27B writes 41 to 54 output tokens per ingredient, so the largest recipe
+ * the schema allows (60 ingredients, MAX_INGREDIENTS) with five warnings is about 3,400
+ * tokens. 2048 would cut it off after about 35 ingredients; this is the smallest multiple of
+ * 256 with 10% to spare. A reply that hits it is a failed read, never a partial one.
+ */
+export const CONVERSE_MAX_TOKENS = 3840;
+const MAX_TOKENS = CONVERSE_MAX_TOKENS;
 
 const FORMATS: Record<ImageMediaType, 'jpeg' | 'png' | 'gif' | 'webp'> = {
     'image/jpeg': 'jpeg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp',

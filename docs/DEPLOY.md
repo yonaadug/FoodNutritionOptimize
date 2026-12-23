@@ -363,7 +363,7 @@ The environment names must be exactly `dev` and `production`: the AWS roles only
    ```
    From now on, every push to `main` deploys dev, then waits for your approval before prod.
 2. Watch **Actions** → **deploy**. The first run takes 15 to 30 minutes: the image build, then CloudFront (5 to 15 minutes), the certificate (a few minutes, validated through DNS), and the Free-plan subscription. The prod job waits for approval; leave it for now.
-3. **Confirm the alert emails.** AWS sends two "AWS Notification - Subscription Confirmation" emails (alerts and kill switch) to `ALERT_EMAIL`, and in prod a third for new-account emails (topic `Signups`). Click **Confirm subscription** in each. Until you do, alarms, budget warnings and new-account emails go nowhere.
+3. **Confirm the alert emails.** AWS sends two "AWS Notification - Subscription Confirmation" emails (alerts and kill switch) to `ALERT_EMAIL`, and in prod a third for account notices: new accounts and heavy AI use (topic `Signups`, shown as "NutritionDictionary account notices"). Click **Confirm subscription** in each. Until you do, alarms, budget warnings and account notices go nowhere.
 
 **If the deploy fails:** the job log shows the CloudFormation error, and CloudFormation rolls back by itself. The usual first-time causes:
 

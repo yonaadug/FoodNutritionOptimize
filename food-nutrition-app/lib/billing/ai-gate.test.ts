@@ -44,18 +44,18 @@ describe('AI gate', () => {
             assert.equal(res.status, 403);
             assert.equal(res.code, 'plus_required');
             assert.equal(res.message, TRIAL_NO_AI);
-            assert.equal(res.details?.upgradeUrl, '/plus');
+            assert.equal(res.details?.upgradeUrl, '/pricing');
             assert.equal(res.details?.plan, 'trial');
         }
     });
 
-    it('a free account is a 403 plus_required that names Plus and links to /plus', async () => {
+    it('a free account is a 403 plus_required that names Plus and links to /pricing', async () => {
         const res = await openAiRead(request(await account(30)), h);
         assert.equal(res.ok, false);
         if (!res.ok) {
             assert.equal(res.code, 'plus_required');
             assert.equal(res.message, PLUS_FOR_AI);
-            assert.match(res.message, /Plus .*\/plus/);
+            assert.match(res.message, /Plus .*\/pricing/);
         }
     });
 

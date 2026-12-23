@@ -116,10 +116,13 @@ export class NutritionDictionaryStack extends Stack {
     // ---------------------------------------------------------------- alerts
     const alerts = new sns.Topic(this, 'Alerts', { displayName: `NutritionDictionary ${props.stage} alerts` });
     if (props.alertEmail) alerts.addSubscription(new subs.EmailSubscription(props.alertEmail));
-    // One email to the owner per new account, with the person's address (owner decision
-    // 2026-11-25; food-nutrition-app/lib/auth/signup-notice.ts). Prod only: dev sign-ups are
-    // testing. Its own topic, so the owner can unsubscribe from these alone.
-    const signups = isProd ? new sns.Topic(this, 'Signups', { displayName: 'NutritionDictionary new accounts' }) : undefined;
+    // Account notices to the owner, with the person's address: one per new account (owner
+    // decision 2026-11-25) and one when a Plus account uses AI heavily (2026-12-23; at most
+    // once a month and once a day per account). food-nutrition-app/lib/auth/owner-notice.ts.
+    // Prod only: dev accounts are testing. Its own topic, so the owner can unsubscribe from
+    // these alone. The construct id stays 'Signups' so the topic and its subscription are kept
+    // (a displayName change is an in-place update).
+    const signups = isProd ? new sns.Topic(this, 'Signups', { displayName: 'NutritionDictionary account notices' }) : undefined;
     if (signups && props.alertEmail) signups.addSubscription(new subs.EmailSubscription(props.alertEmail));
     // Allow AWS Budgets to publish to the topic.
     alerts.addToResourcePolicy(new iam.PolicyStatement({
@@ -288,7 +291,7 @@ export class NutritionDictionaryStack extends Stack {
         // CloudFront adds this header (viewer IP:port) through the AllViewerExceptHostHeader
         // origin request policy below. Without it every visitor shares one sign-in rate limit.
         AUTH_IP_HEADERS: 'cloudfront-viewer-address',
-        // New-account emails to the owner (prod only; unset means none are sent).
+        // Account notices to the owner: new accounts, heavy AI use (prod only; unset means none are sent).
         ...(signups ? { SIGNUP_TOPIC_ARN: signups.topicArn } : {}),
 
         // Plus (docs/STRIPE_PLAN.md). Keys come from SSM; test mode in dev, live in prod.

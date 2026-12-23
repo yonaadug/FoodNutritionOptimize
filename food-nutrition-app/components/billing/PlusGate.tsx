@@ -79,7 +79,7 @@ export function PlusLocked({ feature, signedIn, compact = false }: { feature: Fe
                         </Button>
                     )}
                     <Button asChild variant={signedIn ? 'default' : 'outline'}>
-                        <IntentLink href="/plus">See what Plus adds</IntentLink>
+                        <IntentLink href="/pricing">See what Plus adds</IntentLink>
                     </Button>
                 </>
             )}

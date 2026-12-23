@@ -367,7 +367,7 @@ On a phone, a day picker (Mon to Sun) shows one day at a time.
 ![The recipe start page](walkthrough/29-recipes-start.png)
 
 - **Paste a recipe,** then **Work out the nutrition.** **Try an example** fills in banana oat pancakes.
-- **Use a photo** (marked **Plus**): **Take a photo** or **Upload a photo.** It works best on a recipe card. A photo of a plate gives only a rough estimate. Photos are read by AI, so they need a paid Plus subscription (since 2026-11-20). Signed out, the panel says to sign in, then choose Plus. On a free or trial account an upgrade card takes the buttons' place. On Plus the buttons work and a line shows the AI reads left this month (50 a month); a Plus account whose payment hasn't gone through is pointed to its account page.
+- **Use a photo** (marked **Plus**): **Take a photo** or **Upload a photo.** It works best on a recipe card. A photo of a plate gives only a rough estimate. Photos are read by AI, so they need a paid Plus subscription (since 2026-11-20). Signed out, the panel says to sign in, then choose Plus. On a free or trial account an upgrade card takes the buttons' place. On Plus the buttons work and a line shows the AI reads left this month and today (100 a month, 20 a day; at either limit the buttons give way to a note saying when more come); a Plus account whose payment hasn't gone through is pointed to its account page.
 - **Start blank:** add ingredients one at a time.
 
 ### 7.2 Checking the ingredients

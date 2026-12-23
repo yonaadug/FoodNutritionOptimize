@@ -540,7 +540,7 @@ function Notices({ state, photoUrl, aiNote }: { state: EditorState; photoUrl: st
                     <Icon name="alert" size={18} />
                     <AlertDescription className="block text-foreground">
                         {aiNote.message}
-                        {aiNote.upgradeUrl === '/plus' && <>{' '}<IntentLink href="/plus">See what Plus adds</IntentLink></>}
+                        {aiNote.upgradeUrl === '/pricing' && <>{' '}<IntentLink href="/pricing">See what Plus adds</IntentLink></>}
                         {aiNote.upgradeUrl === '/account' && <>{' '}<IntentLink href="/account">Go to your account</IntentLink></>}
                     </AlertDescription>
                 </Alert>

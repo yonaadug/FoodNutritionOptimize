@@ -48,6 +48,12 @@ const nextConfig = phase => ({
     // Don't advertise the framework.
     poweredByHeader: false,
 
+    // The Plus page became /pricing (2026-12-23). Only /plus itself: Checkout still returns to
+    // /plus/welcome. Permanent (308), so search engines and bookmarks move over.
+    async redirects() {
+        return [{ source: '/plus', destination: '/pricing', permanent: true }];
+    },
+
     // CSP, framing, HSTS and the rest on every response, pages and API alike.
     // lib/security/headers.cjs explains each one.
     async headers() {

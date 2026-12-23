@@ -9,7 +9,7 @@ export interface PlanSummary {
     subscription: Entitlements['subscription'];
     /** A Stripe customer exists, so "Manage subscription" can open the Customer Portal. */
     hasBillingAccount: boolean;
-    /** AI reads this month (photos and unsure pasted recipes). A limit of 0 means none: only paid Plus has them. */
+    /** AI reads this month and today, UTC (photos and unsure pasted recipes). A limit of 0 means none: only paid Plus has them. */
     aiReads: AiReadUsage;
     /** Plans and recipes shown; null is all of them. */
     historyLimit: number | null;
@@ -19,11 +19,11 @@ export interface PlanSummary {
 
 /**
  * Sent with a pasted recipe (as `aiNote` on the parse response) when the built-in reader
- * was unsure and AI didn't read it: not paid Plus, no AI reads left, or AI at capacity.
+ * was unsure and AI didn't read it: not paid Plus, no AI reads left this month or today, too many at once, or AI at capacity.
  */
 export interface AiReadNote {
-    code: 'sign_in_required' | 'plus_required' | 'ai_quota' | 'ai_busy' | 'accounts_unavailable';
+    code: 'sign_in_required' | 'plus_required' | 'ai_quota' | 'ai_quota_daily' | 'ai_burst' | 'ai_busy' | 'accounts_unavailable';
     message: string;
-    /** Where the upgrade link goes: /plus, or /account to fix a payment. */
+    /** Where the upgrade link goes: /pricing, or /account to fix a payment. */
     upgradeUrl?: string;
 }

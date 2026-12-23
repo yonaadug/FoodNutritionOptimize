@@ -1,6 +1,6 @@
 import { AI_READ_LIMITS, FREE_HISTORY_LIMIT, type Feature } from './entitlements';
 
-/** Plain words for each Plus feature, used by gates, /plus and server errors. Safe to import anywhere. */
+/** Plain words for each Plus feature, used by gates, /pricing and server errors. Safe to import anywhere. */
 export const FEATURE_COPY: Record<Feature, { name: string; what: string }> = {
     weekPlanner: {
         name: 'The week planner',
@@ -12,7 +12,7 @@ export const FEATURE_COPY: Record<Feature, { name: string; what: string }> = {
     },
     aiReads: {
         name: 'AI recipe reading',
-        what: `Read up to ${AI_READ_LIMITS.plus.limit} recipes a month with AI: photos of recipe cards or cookbook pages, and pasted recipes our built-in reader isn't sure of. `
+        what: `Read up to ${AI_READ_LIMITS.plus.limit} recipes a month (${AI_READ_LIMITS.plus.perDay} a day) with AI: photos of recipe cards or cookbook pages, and pasted recipes our built-in reader isn't sure of. `
             + 'Needs a paid subscription; it isn\'t part of the free trial.',
     },
     unlimitedHistory: {
@@ -21,7 +21,7 @@ export const FEATURE_COPY: Record<Feature, { name: string; what: string }> = {
     },
 };
 
-/** The order /plus lists them in. */
+/** The order the Plus card on /pricing lists them in. */
 export const FEATURE_ORDER: Feature[] = ['weekPlanner', 'planContaminants', 'aiReads', 'unlimitedHistory'];
 
 export const ALWAYS_FREE = [

@@ -7,6 +7,7 @@ import type { AccountDeps } from './handlers';
 import { toErrorResponse } from './http';
 import { logError } from './log';
 import { createMailer } from './mailer';
+import { createOwnerNotifier } from './owner-notice';
 import { createSignupNotifier } from './signup-notice';
 
 /**
@@ -29,6 +30,7 @@ async function createDeps(): Promise<AccountDeps> {
         store: new UserStore(table),
         auth: createAuth({ table, config, mailer: createMailer(config), onAccountCreated: createSignupNotifier() }),
         stripe,
+        notifyOwner: createOwnerNotifier(),
     };
 }
 

@@ -5,10 +5,17 @@ import { aiReadUsage } from './quota';
 import { loadStripeConfig } from './stripe-config';
 import type { PlanSummary } from './types';
 
-/** The Stripe mode this server bills in, or null when billing is off (then no mode check applies). */
+/**
+ * The Stripe mode this server bills in. While billing is off (a missing or refused key), an
+ * explicit STRIPE_MODE still says which mode the site is meant for, so a live site with a
+ * broken key still ignores test-mode subscriptions. Null only when nothing says (then no
+ * mode check applies).
+ */
 export function currentStripeMode(env: Record<string, string | undefined> = process.env): StripeModeName | null {
     const config = loadStripeConfig(env);
-    return config.ok ? config.settings.mode : null;
+    if (config.ok) return config.settings.mode;
+    const declared = env.STRIPE_MODE?.trim().toLowerCase();
+    return declared === 'live' || declared === 'test' ? declared : null;
 }
 
 /** The record (created on first sight, which starts the trial) and what it allows now. */

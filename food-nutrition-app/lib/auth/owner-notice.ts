@@ -44,7 +44,9 @@ const snsPublish: PublishFn = async (topicArn, message, signal) => {
     const { SNSClient, PublishCommand } = await import('@aws-sdk/client-sns');
     // The topic's region is in its ARN: arn:aws:sns:<region>:<account>:<name>.
     const region = topicArn.split(':')[3] || undefined;
-    const client = new SNSClient(region ? { region } : {});
+    // One attempt: a publish that timed out may still have been delivered, and a retry would
+    // email the owner twice. A lost notice is better than a duplicate.
+    const client = new SNSClient({ ...(region ? { region } : {}), maxAttempts: 1 });
     await client.send(new PublishCommand({ TopicArn: topicArn, Subject: message.subject, Message: message.body }), { abortSignal: signal });
 };
 

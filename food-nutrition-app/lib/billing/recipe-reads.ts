@@ -152,7 +152,7 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
 
     let release: (() => Promise<void>) | null = null;
     let releaseCheck: (() => Promise<void>) | null = null;
-    let notice: Promise<unknown> | null = null;
+    let notice: (() => Promise<boolean>) | null = null;
     let done = false;
     let checked = false;
     try {
@@ -241,7 +241,10 @@ export async function readRecipeRequest(request: Request, deps: RecipeReadDeps):
         // Anything else that stopped the read (a bad upload, the model busy, slow or down) gives it back.
         if (release && !done) await release().catch(() => { /* best effort */ });
         if (releaseCheck && !checked) await releaseCheck().catch(() => { /* best effort */ });
-        // The owner's heavy-use email, if this read set one off, ran alongside the model. It never throws.
-        if (notice) await notice;
+        // The owner's heavy-use email goes only for a read that is final: one that was kept, not one
+        // given back (a photo the check refused, the model down). It's awaited before the response,
+        // because Lambda freezes the process once the response is sent and un-awaited work may never
+        // run; noticeHeavyUse never throws and gives up after 2 s.
+        if (notice && done) await notice();
     }
 }

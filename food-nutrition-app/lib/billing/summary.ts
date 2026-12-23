@@ -1,7 +1,7 @@
 import { EntitlementStore } from '@/lib/user-store/entitlements';
 import type { SingleTable } from '@/lib/user-store/table';
 import { entitlementsFor, historyLimit, type EntitlementRecord, type Entitlements, type StripeModeName } from './entitlements';
-import { aiReadUsage } from './quota';
+import { aiReadUsage, photoCheckUsage } from './quota';
 import { loadStripeConfig } from './stripe-config';
 import type { PlanSummary } from './types';
 
@@ -39,6 +39,7 @@ export async function planSummary(table: SingleTable, userId: string, billingAva
         subscription,
         hasBillingAccount,
         aiReads: await aiReadUsage(new EntitlementStore(table), userId, entitlements, now),
+        photoChecks: features.aiReads ? await photoCheckUsage(new EntitlementStore(table), userId, now) : null,
         historyLimit: historyLimit(entitlements),
         billingAvailable,
     };

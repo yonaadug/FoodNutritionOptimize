@@ -561,7 +561,7 @@ Prices from [AWS_HOSTING_DESIGN.md](aws/AWS_HOSTING_DESIGN.md) and the pages lin
 
 ### Before and after the 2026-11-20 changes
 
-Prod, for a month with about 200 visitors, 40 sign-in emails and 50 photo reads by Plus members. Pasted text the built-in reader handles costs nothing in either column.
+Prod, for a month with about 200 visitors, 40 sign-in emails and 50 photo reads by Plus members (the monthly cap at the time; it's 100 since 2026-12-23, see below). Pasted text the built-in reader handles costs nothing in either column.
 
 | Item | Before | After | What changed |
 |---|---|---|---|
@@ -575,4 +575,4 @@ Prod, for a month with about 200 visitors, 40 sign-in emails and 50 photo reads 
 | CDK bootstrap storage | ~$0.03 | ~$0.03 | |
 | **Total** | **about $1.22** | **about $1.07** | |
 
-Each photo costs about $0.00125 (moderation plus Gemma). A Plus member who uses all 50 photo reads of the month (`PHOTO_LIMITS` in `lib/billing/entitlements.ts`) costs about $0.06 in AI, against $5.99 or $3.33 a month in revenue.
+Each photo costs about $0.00125 (moderation plus Gemma). Since 2026-12-23 a Plus member has at most 100 AI reads a month and 20 a day (`AI_READ_LIMITS` in `lib/billing/entitlements.ts`) and at most 20 photo checks a day (`PHOTO_CHECKS_PER_DAY`, refused photos included). Using every AI read on photos costs about $0.125 (100 × $0.00125). The worst case is someone who also sends 20 photos the check refuses every day: about 620 extra checks, $0.62, so about $0.75 a month in all, against $5.99 (monthly) or $3.34 (yearly: $39.99 over 12 months, rounded up as `/pricing` shows it) in revenue.

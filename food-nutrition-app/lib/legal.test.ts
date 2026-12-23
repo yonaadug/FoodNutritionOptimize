@@ -131,6 +131,19 @@ describe('legal: pages', () => {
         assert.match(src, /REFUND_POLICY/);
     });
 
+    it('the terms state Plus\'s limits from the billing constants, as /pricing does', () => {
+        const src = read(PAGES.terms);
+        for (const used of ['AI_READ_LIMITS.plus.limit', 'AI_READ_LIMITS.plus.perDay', 'HISTORY_LIMITS.itemsPerKind', 'PLUS.monthlyPrice', 'PLUS.annualPrice', 'PLUS.trialDays']) {
+            assert.ok(src.includes(`{${used}}`), `the terms use ${used}`);
+        }
+        assert.match(src, /not part of the free trial/);
+        assert.match(src, /without AI recipe reading/);
+        for (const stale of [/\b50 photos\b/, /unlimited/i, /capped AI/i, /up to \d+ (?:photos|AI)/]) {
+            assert.ok(!stale.test(src), `the terms still say ${stale}`);
+        }
+        assert.ok(src.includes('href="/pricing"'), 'and point to the pricing page');
+    });
+
     it('the footer links all three on every page', () => {
         const footer = read('components/shell/SiteFooter.tsx');
         for (const key of Object.keys(LEGAL_PATHS)) assert.ok(footer.includes(`LEGAL_PATHS.${key}`), key);

@@ -49,3 +49,31 @@ export async function enforce(table: SingleTable, scope: string, id: string, rul
     err.retryAfter = retryAfter;
     throw err;
 }
+
+/**
+ * A rolling window: at most `rule.limit` in any `rule.windowSeconds`, not just in each fixed
+ * window (where two windows' worth can land back to back across the boundary). The recent
+ * times live in one item (RL#<scope>#<hash> / RECENT, at most `limit` of them), updated with
+ * compare-and-set, so concurrent requests can't both take the last place. Too much contention
+ * fails closed. `nowMs` is epoch milliseconds (tests pass their own clock).
+ */
+export async function slidingHit(
+    table: SingleTable, scope: string, id: string, rule: RateRule, secret: string, nowMs: number = Date.now(),
+): Promise<{ allowed: boolean; retryAfter: number }> {
+    const key = { PK: `RL#${scope}#${pseudonym(id, secret)}`, SK: 'RECENT' };
+    const windowMs = rule.windowSeconds * 1000;
+    for (let attempt = 0; attempt < 12; attempt++) {
+        const item = await table.get(key);
+        const times = (Array.isArray(item?.times) ? item.times : [])
+            .filter((t): t is number => typeof t === 'number' && t > nowMs - windowMs)
+            .sort((a, b) => a - b);
+        if (times.length >= rule.limit) {
+            // A place frees up when the oldest of the last `limit` leaves the window.
+            return { allowed: false, retryAfter: Math.max(1, Math.ceil((times[times.length - rule.limit] + windowMs - nowMs) / 1000)) };
+        }
+        const next = { ...key, times: [...times, nowMs].slice(-rule.limit), expiresAt: nowSeconds() + rule.windowSeconds * 2 };
+        const written = item ? await table.put(next, { ifVersion: item._v ?? 0 }) : await table.put(next, { ifNotExists: true });
+        if (written) return { allowed: true, retryAfter: 0 };
+    }
+    return { allowed: false, retryAfter: 1 };
+}

@@ -11,14 +11,14 @@ Decisions the owner made, newest first. Agents and docs follow these; change the
 
 **Hard caps on AI reads** (all per account, enforced on the server before any AI or photo-check call)
 - **100 AI reads a UTC month** (up from 50) **and 20 a UTC day.** Yearly subscribers get the same monthly cap.
-- **At most 3 AI reads a minute**, counted in the shared store (`RL#ai-burst#<hash>`), so it holds across Lambda instances.
+- **At most 3 AI reads in any minute** (a rolling window, not clock minutes), counted in the shared store (`RL#ai-burst#<hash>`), so it holds across Lambda instances.
 - **At most 20 photo checks (Amazon Rekognition) a UTC day**, refused photos included. A refused photo still gives its AI read back, so this is what bounds repeated refused uploads.
 - At a cap, a photo gets a friendly 403 `ai_quota` (month) or 429 `ai_quota_daily` / `ai_burst` / `photo_checks_daily` with the reset time; an unsure pasted recipe gets the built-in read with an `aiNote` saying why. The per-IP limits, the daily AI budget and the kill switch stay as backstops.
 
 **Owner email for heavy use** (choices made while carrying out the owner's request; change them here)
 - The **recommended level** is 50 AI reads a UTC month or 10 a UTC day. Past it, the owner gets **one email per account per month** (monthly level) **and per day** (daily level): "Heavy AI use on NutritionDictionary", with the account's email address, plan, the month's and the day's counts and the time (UTC). Nothing is blocked.
-- It goes through the same SNS topic as new-account notices, renamed "NutritionDictionary account notices" in place (same topic and subscription). A marker item (`USAGE#notice#heavy-month#<yyyy-mm>`, `USAGE#notice#heavy-day#<yyyy-mm-dd>`, written "if not exists") makes concurrent reads send one email. A failed or slow notice (2 s limit) never blocks or fails the read, and the address never goes to the logs.
-- The privacy page says so (version 2026-12-23-draft).
+- It goes through the same SNS topic as new-account notices, renamed "NutritionDictionary account notices" in place (same topic and subscription). A marker item (`USAGE#notice#heavy-month#<yyyy-mm>`, `USAGE#notice#heavy-day#<yyyy-mm-dd>`, written "if not exists") makes concurrent reads send one email. It's sent only for a read that is kept (one given back, like a photo the check refused, never counts), and SNS gets one attempt, so a slow publish can't become two emails. A failed or slow notice (2 s limit) never blocks or fails the read, and the address never goes to the logs.
+- The privacy page says so (version 2026-12-23-draft). The terms state the caps from the same constants (version 2026-12-23-draft).
 - **Converse output cap 3,840 tokens, not 2,048.** Measured against the benchmark's token counts, the largest recipe the schema allows (60 ingredients, five warnings) needs about 3,400 output tokens; 2,048 would cut it off near 35 ingredients. 3,840 is the smallest multiple of 256 with 10% to spare (`lib/ai/output-budget.test.ts`).
 
 ## 2026-11-25

@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import IntentLink from '@/components/ui/IntentLink';
 import LegalPage, { LawyerNote, Mail, Placeholder, Summary, type Section } from '@/components/legal/LegalPage';
 import { GOVERNING_LAW, LEGAL_PATHS, MINIMUM_AGE, OWNER_LEGAL_NAME, PLUS, REFUND_POLICY } from '@/lib/legal';
+import { AI_READ_LIMITS } from '@/lib/billing/entitlements';
+import { HISTORY_LIMITS } from '@/lib/user-store/history';
 
 export const metadata: Metadata = {
     title: 'Terms of Use',
@@ -112,9 +114,11 @@ export default function TermsPage() {
 
             <h2 id="plus">NutritionDictionary Plus</h2>
             <p>
-                Plus is an optional subscription that adds AI recipe reading (up to 50 photos or pasted recipes a month; not part of the free trial), unlimited saved plans and recipes on every device, a week
-                planner with a grocery list, and a contaminant check across a whole plan. Food pages, contaminant meters, the one-day planner,
-                pasted-text recipes and data export stay free.
+                Plus is an optional subscription that adds AI recipe reading (up to {AI_READ_LIMITS.plus.limit} photos or pasted recipes a month and
+                {' '}{AI_READ_LIMITS.plus.perDay} a day, the month and day counted in UTC; not part of the free trial), all your saved plans and recipes on every device
+                (up to {HISTORY_LIMITS.itemsPerKind} of each), a week planner with a grocery list, and a contaminant check across a whole plan. Food pages,
+                contaminant meters, the one-day planner, pasted-text recipes and data export stay free. The current limits are on
+                {' '}<IntentLink href="/pricing">the pricing page</IntentLink>.
             </p>
             <h3>Price and automatic renewal</h3>
             <p>
@@ -126,7 +130,7 @@ export default function TermsPage() {
             </p>
             <h3>Free trial</h3>
             <p>
-                New accounts get a {PLUS.trialDays}-day trial of Plus with a capped AI allowance. It needs no card and{' '}
+                New accounts get a {PLUS.trialDays}-day trial of Plus, without AI recipe reading. It needs no card and{' '}
                 <strong>never turns into a paid subscription by itself</strong>: when it ends, your account goes back to the free plan unless you
                 choose to subscribe.
             </p>

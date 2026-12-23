@@ -1,3 +1,4 @@
+import { siteOf } from './site';
 import { logError, logEvent } from '@/lib/auth/log';
 import { EntitlementStore } from '@/lib/user-store/entitlements';
 import type { SingleTable } from '@/lib/user-store/table';
@@ -21,6 +22,8 @@ export interface WebhookDeps {
     table: SingleTable;
     store: UserStore;
     stripe: StripeProvider;
+    /** This site's host (lib/billing/site.ts). Checkouts stamped with another site's are left alone. */
+    site?: string | null;
     now?: () => Date;
 }
 
@@ -111,6 +114,12 @@ export async function handleStripeEvent(event: StripeEventLike, deps: WebhookDep
 
     if (event.type === 'checkout.session.completed') {
         if (object.mode !== 'subscription') return 'ignored';
+        // Another site's checkout (a laptop or dev on the same Stripe account): not ours to link or cancel.
+        const site = siteOf(object);
+        if (site && deps.site && site !== deps.site) {
+            logEvent('billing.checkout_other_site', {});
+            return 'ignored';
+        }
         const customerId = stripeId(object.customer as string | null);
         const subscriptionId = stripeId(object.subscription as string | null);
         const claimed = typeof object.client_reference_id === 'string' ? object.client_reference_id : metadataUser(object);

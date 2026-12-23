@@ -79,6 +79,9 @@ for (const backend of backends) {
             assert.equal(params.customer, (await ents.get(userId))?.stripeCustomerId);
             assert.deepEqual(params.line_items, [{ price: 'price_test_annual', quantity: 1 }]);
             assert.equal(params.subscription_data.metadata.userId, userId);
+            // Stamped with this site, so another site's webhook on the same Stripe account leaves it alone.
+            assert.equal(params.metadata.site, 'localhost:3604');
+            assert.equal(params.subscription_data.metadata.site, 'localhost:3604');
             assert.equal(params.success_url, 'http://localhost:3604/plus/welcome?session_id={CHECKOUT_SESSION_ID}');
             assert.equal(params.cancel_url, 'http://localhost:3604/pricing');
             assert.equal(params.customer_email, undefined, 'customer, not customer_email');

@@ -202,6 +202,26 @@ for (const backend of backends) {
             assert.equal(stripe.subscriptions.get(sub.id)?.status, 'canceled');
         });
 
+        it('leaves another site\'s checkout alone (one Stripe account, several sites)', async () => {
+            await account();
+            const sub = subscription({ customer: 'cus_elsewhere' });
+            stripe.subscriptions.set(sub.id, sub);
+            const other = event('checkout.session.completed', {
+                id: 'cs_test_other', object: 'checkout.session', mode: 'subscription', client_reference_id: 'user_on_another_site',
+                customer: 'cus_elsewhere', subscription: sub.id, metadata: { userId: 'user_on_another_site', site: 'localhost:3900' },
+            });
+            const payload = JSON.stringify(other);
+            const res = await postWebhook(webhookRequest(payload, signatureHeader(payload)), { ...deps(), site: 'dev.nutritiondictionary.com' });
+            assert.equal(res.status, 200);
+            assert.equal(stripe.count('subscriptions.cancel'), 0, 'never cancelled from here');
+            assert.equal(stripe.subscriptions.get(sub.id)?.status, 'active');
+            // Its own site's checkout for a missing account is still cancelled, as before.
+            const own = { ...other, id: 'evt_own', data: { object: { ...other.data.object, metadata: { userId: 'user_gone', site: 'dev.nutritiondictionary.com' }, client_reference_id: 'user_gone' } } };
+            const ownPayload = JSON.stringify(own);
+            await postWebhook(webhookRequest(ownPayload, signatureHeader(ownPayload)), { ...deps(), site: 'dev.nutritiondictionary.com' });
+            assert.equal(stripe.count('subscriptions.cancel'), 1);
+        });
+
         it('every Stripe status but active stops AI at once, while the plan follows its own rule', async () => {
             const userId = await account();
             await ents.linkCustomer(userId, 'cus_st', false);

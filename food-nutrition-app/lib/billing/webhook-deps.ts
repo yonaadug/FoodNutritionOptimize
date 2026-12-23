@@ -2,6 +2,7 @@ import { logError } from '@/lib/auth/log';
 import { getTable } from '@/lib/user-store';
 import { UserStore } from '@/lib/user-store/user-store';
 import { createStripeProvider } from './stripe-client';
+import { siteHost } from './site';
 import type { WebhookDeps } from './webhook';
 
 /**
@@ -19,7 +20,7 @@ async function createWebhookDeps(env: Record<string, string | undefined>): Promi
     const table = await getTable();
     const stripe = createStripeProvider(env);
     if (!stripe.config.ok && stripe.config.reason !== 'not_configured') logError('billing-config', new Error(stripe.config.ownerMessage));
-    return { table, store: new UserStore(table), stripe };
+    return { table, store: new UserStore(table), stripe, site: siteHost(env.NEXT_PUBLIC_SITE_URL || env.AUTH_BASE_URL) };
 }
 
 export function getWebhookDeps(env: Record<string, string | undefined> = process.env): Promise<WebhookDeps> {

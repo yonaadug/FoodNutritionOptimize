@@ -1,3 +1,4 @@
+import { siteHost } from './site';
 import { requireUser, type AccountDeps } from '@/lib/auth/handlers';
 import { AccountError, assertSameOrigin, jsonOk, readJson } from '@/lib/auth/http';
 import { logError, logEvent, pseudonym } from '@/lib/auth/log';
@@ -133,8 +134,9 @@ export async function postCheckout(request: Request, deps: BillingDeps): Promise
         customer,
         client_reference_id: user.id,
         line_items: [{ price, quantity: 1 }],
-        metadata: { userId: user.id },
-        subscription_data: { metadata: { userId: user.id } },
+        // site: the webhook acts only on its own site's checkouts (lib/billing/site.ts).
+        metadata: { userId: user.id, ...(siteHost(base) ? { site: siteHost(base)! } : {}) },
+        subscription_data: { metadata: { userId: user.id, ...(siteHost(base) ? { site: siteHost(base)! } : {}) } },
         allow_promotion_codes: true,
         success_url: `${base}/plus/welcome?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${base}/pricing`,

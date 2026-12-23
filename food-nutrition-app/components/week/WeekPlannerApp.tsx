@@ -25,10 +25,39 @@ import Icon from '@/components/ui/Icon';
 import GroceryList from './GroceryList';
 import WeekDays, { DAY_NAMES } from './WeekDays';
 import { getWeekSnapshot, runWeek, useWeek, weekActions, type WeekState } from './weekStore';
-import styles from './Week.module.css';
 import PlusGate from '@/components/billing/PlusGate';
+import PageContainer from '@/components/shell/PageContainer';
+import { PageDecor } from '@/components/decor';
+import { EYEBROW, FADE_IN, PANEL_SUB, PANEL_TITLE, SETTING_ROW, Spinner, UPDATING } from '@/components/planner/ui';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 
 const replan = () => void runWeek(getPlannerSnapshot(), true);
+
+/** A card on the week page. */
+const CARD = cn(cardVariants(), 'gap-0 p-5 sm:p-6');
+const PAGE = 'pt-8 pb-16 md:pt-12';
+const H1 = 'text-[2rem] leading-[1.1] tracking-[-0.02em] md:text-[2.75rem]';
+/** Printing the week leaves out the site's menus, the toasts and every button (Print hides each `print:hidden`). */
+const PRINT_ROOT = 'min-w-0 print:[body:has(&)_.site-header]:hidden! print:[body:has(&)_.site-footer]:hidden! print:[body:has(&)_.toaster]:hidden!';
+const SETTING_TITLE = 'font-bold';
+const SETTING_HELP = 'text-sm text-muted-foreground';
+const ALERT_ROW = 'col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2';
+
+/**
+ * The side vine (on the right, as on a food page: the day planner has it on the left) and the
+ * molecules, only where the margins clear the planner's 1280px column.
+ */
+function Decor() {
+    return <div className="hidden min-[1840px]:block print:hidden"><PageDecor vine="right" content="default" molecules={['vitamin-c', 'folate', 'vitamin-a', 'vitamin-b2']} /></div>;
+}
 
 function Settings({ week, planner, onRun }: { week: WeekState; planner: PlannerState; onRun: () => void }) {
     const varietyId = useId();
@@ -38,76 +67,69 @@ function Settings({ week, planner, onRun }: { week: WeekState; planner: PlannerS
     const n = planner.foods.length + planner.fixedFoods.length;
     const goals = countGoals(planner.goals);
     return (
-        <section className={`panel ${styles.printHide}`} aria-label="Week settings">
-            <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ flex: 1, minWidth: 220 }}>
-                    <p className="eyebrow">Your foods and goals</p>
-                    <p className="small" style={{ marginTop: 4 }}>
-                        {n} {n === 1 ? 'food' : 'foods'}{recipes ? ` (${recipes} ${recipes === 1 ? 'recipe' : 'recipes'})` : ''} · {presetTitle(planner.presetId)}, {goals} {goals === 1 ? 'goal' : 'goals'}.{' '}
-                        <IntentLink href="/plan#foods">Edit foods</IntentLink> · <IntentLink href="/plan#goals">Edit goals</IntentLink>
-                    </p>
-                </div>
+        <section className={cn(CARD, 'print:hidden')} aria-label="Week settings">
+            <div className="mb-4">
+                <p className={EYEBROW}>Your foods and goals</p>
+                <p className="mt-1.5 text-[15px]">
+                    {n} {n === 1 ? 'food' : 'foods'}{recipes ? ` (${recipes} ${recipes === 1 ? 'recipe' : 'recipes'})` : ''} · {presetTitle(planner.presetId)}, {goals} {goals === 1 ? 'goal' : 'goals'}.{' '}
+                    <IntentLink href="/plan#foods">Edit foods</IntentLink> · <IntentLink href="/plan#goals">Edit goals</IntentLink>
+                </p>
             </div>
-            <div className={styles.settings}>
-                <div className="setting-row">
-                    <div className="setting-text">
-                        <div className="setting-title" id={varietyId}>Variety</div>
-                        <div className="setting-help">The most days any one food appears in the week. Back-to-back days are avoided when possible.</div>
+            <div className="border-t border-border pt-4">
+                <div className={SETTING_ROW}>
+                    <div className="min-w-0 flex-[1_1_260px]">
+                        <div className={SETTING_TITLE} id={varietyId}>Variety</div>
+                        <div className={SETTING_HELP}>The most days any one food appears in the week. Back-to-back days are avoided when possible.</div>
                     </div>
-                    <select className={styles.select} aria-labelledby={varietyId} value={week.settings.maxDaysPerFood} data-testid="variety-select"
+                    <NativeSelect aria-labelledby={varietyId} value={week.settings.maxDaysPerFood} data-testid="variety-select"
                         onChange={e => weekActions.setSettings({ maxDaysPerFood: Number(e.target.value) })}>
-                        {[2, 3, 4, 5, 7].map(k => <option key={k} value={k}>{k === 7 ? 'Any day' : `At most ${k} days a week`}</option>)}
-                    </select>
+                        {[2, 3, 4, 5, 7].map(k => <NativeSelectOption key={k} value={k}>{k === 7 ? 'Any day' : `At most ${k} days a week`}</NativeSelectOption>)}
+                    </NativeSelect>
                 </div>
-                <div className="setting-row">
-                    <div className="setting-text">
-                        <div className="setting-title" id={leftoversId}>Cook once, eat twice</div>
-                        <div className="setting-help">{recipes ? 'Recipes cooked one day can be eaten that day and the next.' : 'For recipes in your plan: add one from the Recipes page to use this.'}</div>
+                <div className={SETTING_ROW}>
+                    <div className="min-w-0 flex-[1_1_260px]">
+                        <div className={SETTING_TITLE} id={leftoversId}>Cook once, eat twice</div>
+                        <div className={SETTING_HELP}>{recipes ? 'Recipes cooked one day can be eaten that day and the next.' : 'For recipes in your plan: add one from the Recipes page to use this.'}</div>
                     </div>
-                    <label className="switch">
-                        <input type="checkbox" checked={week.settings.leftovers} aria-labelledby={leftoversId}
-                            onChange={e => weekActions.setSettings({ leftovers: e.target.checked })} />
-                        <span className="switch-track" />
-                    </label>
+                    <Switch checked={week.settings.leftovers} aria-labelledby={leftoversId}
+                        onCheckedChange={checked => weekActions.setSettings({ leftovers: checked })} />
                 </div>
-                <div className="setting-row">
-                    <div className="setting-text">
-                        <div className="setting-title" id={weeklyId}>Average stored vitamins and minerals over the week</div>
-                        <div className="setting-help">
+                <div className={SETTING_ROW}>
+                    <div className="min-w-0 flex-[1_1_260px]">
+                        <div className={SETTING_TITLE} id={weeklyId}>Average stored vitamins and minerals over the week</div>
+                        <div className={SETTING_HELP}>
                             {WEEKLY_AVERAGE_KEYS.map(nutrientLabel).join(', ')} are met on average across the 7 days, since the body stores them
                             or intake naturally varies. Calories, protein, fiber, sodium, the other nutrients and every upper limit are met each day.
                         </div>
                     </div>
-                    <label className="switch">
-                        <input type="checkbox" checked={week.settings.weeklyAverages} aria-labelledby={weeklyId}
-                            onChange={e => weekActions.setSettings({ weeklyAverages: e.target.checked })} />
-                        <span className="switch-track" />
-                    </label>
+                    <Switch checked={week.settings.weeklyAverages} aria-labelledby={weeklyId}
+                        onCheckedChange={checked => weekActions.setSettings({ weeklyAverages: checked })} />
                 </div>
             </div>
-            <div className="row-wrap" style={{ marginTop: 12 }}>
-                <button type="button" className="btn btn-primary" onClick={onRun} disabled={n === 0 || week.status === 'loading'} data-testid="make-week">
-                    {week.status === 'loading' ? <><span className="spinner" /> Planning your week…</> : week.result ? 'Make a new week' : 'Make my week'}
-                </button>
-                {n === 0 && <span className="small muted">Add foods in the <IntentLink href="/plan#foods">day planner</IntentLink> first.</span>}
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Button type="button" size="lg" onClick={onRun} disabled={n === 0 || week.status === 'loading'} data-testid="make-week">
+                    {week.status === 'loading' ? <><Spinner /> Planning your week…</> : week.result ? 'Make a new week' : 'Make my week'}
+                </Button>
+                {n === 0 && <span className="text-sm text-subtle-foreground">Add foods in the <IntentLink href="/plan#foods">day planner</IntentLink> first.</span>}
             </div>
         </section>
     );
 }
 
+const CELL = 'px-2 py-2 align-top whitespace-normal';
+
 function GoalsSummary({ result }: { result: WeekResult }) {
     const rows = weekGoalProgress(result.days ?? [], result.goals);
     const days = result.days?.length ?? 7;
     return (
-        <section className="panel" aria-labelledby="week-goals-title" data-testid="week-goals">
-            <h2 className="panel-title" id="week-goals-title">Goals over the week</h2>
-            <p className="small secondary" style={{ margin: '4px 0 10px' }}>
+        <section className={CARD} aria-labelledby="week-goals-title" data-testid="week-goals">
+            <h2 className={PANEL_TITLE} id="week-goals-title">Goals over the week</h2>
+            <p className="mt-1 mb-3 text-sm text-muted-foreground">
                 &ldquo;Each day&rdquo; goals are checked on every day; &ldquo;weekly average&rdquo; goals on the average of the {days} days.
             </p>
-            <div className="table-scroll">
-                <table className={styles.goalTable}>
-                    <thead><tr><th scope="col">Goal</th><th scope="col">Target</th><th scope="col">Measured</th><th scope="col">Result</th></tr></thead>
-                    <tbody>
+            <Table className="text-sm">
+                    <TableHeader><TableRow className="hover:bg-transparent"><TableHead scope="col" className="px-2">Goal</TableHead><TableHead scope="col" className="px-2">Target</TableHead><TableHead scope="col" className="px-2">Measured</TableHead><TableHead scope="col" className="px-2">Result</TableHead></TableRow></TableHeader>
+                    <TableBody>
                         {rows.map(r => {
                             const unit = nutrientUnit(r.key);
                             const target = r.min !== undefined && r.max !== undefined ? `${fmtNumber(r.min)}–${fmtNumber(r.max)} ${unit}`
@@ -116,19 +138,18 @@ function GoalsSummary({ result }: { result: WeekResult }) {
                                 ? `average ${fmtNumber(r.average)} ${unit}`
                                 : `${r.daysMet} of ${r.days} days`;
                             return (
-                                <tr key={r.key}>
-                                    <td>{nutrientLabel(r.key)}{r.upperLimit ? ' (safe upper limit)' : ''}</td>
-                                    <td className={styles.num}>{target}</td>
-                                    <td>{r.mode === 'weekly' ? 'Weekly average' : 'Each day'}</td>
-                                    <td className={r.status === 'met' ? styles.ok : r.status === 'low' ? styles.low : styles.high}>
+                                <TableRow key={r.key}>
+                                    <TableCell className={CELL}>{nutrientLabel(r.key)}{r.upperLimit ? ' (safe upper limit)' : ''}</TableCell>
+                                    <TableCell className={cn(CELL, 'tabular-nums')}>{target}</TableCell>
+                                    <TableCell className={CELL}>{r.mode === 'weekly' ? 'Weekly average' : 'Each day'}</TableCell>
+                                    <TableCell className={cn(CELL, 'font-semibold tabular-nums', r.status === 'met' ? 'text-success' : r.status === 'low' ? 'text-warning' : 'text-danger')}>
                                         {r.status === 'met' ? '✓ ' : '⚠ '}{result}
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             );
                         })}
-                    </tbody>
-                </table>
-            </div>
+                    </TableBody>
+            </Table>
         </section>
     );
 }
@@ -138,10 +159,10 @@ function Variety({ result }: { result: WeekResult }) {
     const foods = result.foods ?? {};
     return (
         <div data-testid="week-variety">
-            <p className="small secondary">{counts.length} different foods this week. Days each one appears:</p>
-            <div className={styles.variety}>
+            <p className="text-sm text-muted-foreground">{counts.length} different foods this week. Days each one appears:</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
                 {counts.map(([id, n]) => foods[String(id)] && (
-                    <span key={id} className="chip">{shortFoodName(foods[String(id)].description)} · {n} {n === 1 ? 'day' : 'days'}</span>
+                    <Badge key={id} variant="secondary">{shortFoodName(foods[String(id)].description)} · {n} {n === 1 ? 'day' : 'days'}</Badge>
                 ))}
             </div>
         </div>
@@ -151,24 +172,24 @@ function Variety({ result }: { result: WeekResult }) {
 function Infeasible({ result, planner, onRun, hasLocks }: { result: WeekResult; planner: PlannerState; onRun: () => void; hasLocks: boolean }) {
     const lines = (result.message ?? '').replace(/^Optimization Failed:\n?/, '').split('\n').map(l => l.replace(/^•\s*/, '')).filter(Boolean);
     return (
-        <section className="panel" aria-labelledby="week-infeasible" data-testid="week-infeasible">
-            <div className="callout callout-warn" role="alert">
-                <span className="callout-icon"><Icon name="alert" /></span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                    <h2 className="callout-title" id="week-infeasible">This week can&apos;t meet every goal yet</h2>
-                    <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 18 }}>{lines.map(l => <li key={l}>{l}</li>)}</ul>
+        <section className={cn(CARD, FADE_IN, 'rounded-2xl')} aria-labelledby="week-infeasible" data-testid="week-infeasible">
+            <Alert variant="warning" role="alert">
+                <Icon name="alert" />
+                <div className="col-start-2 min-w-0">
+                    <h2 className="font-sans text-base font-bold" id="week-infeasible">This week can&apos;t meet every goal yet</h2>
+                    <ul className="mt-1.5 list-disc pl-[18px] text-sm">{lines.map(l => <li key={l}>{l}</li>)}</ul>
                 </div>
-            </div>
-            <div className="quick-fixes row-wrap" style={{ marginTop: 12 }}>
+            </Alert>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
                 {result.portionCapBinding && planner.portionCap.enabled && (
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { plannerActions.setPortionCap(biggerPortions(planner.portionCap)); setTimeout(onRun, 0); }}>
+                    <Button type="button" variant="outline" onClick={() => { plannerActions.setPortionCap(biggerPortions(planner.portionCap)); setTimeout(onRun, 0); }}>
                         Allow bigger portions
-                    </button>
+                    </Button>
                 )}
-                {hasLocks && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { weekActions.clearLocks(); setTimeout(onRun, 0); }}>Unlock all days and foods</button>}
-                {result.diagnosis === 'time' && <button type="button" className="btn btn-secondary btn-sm" onClick={onRun}>Try again</button>}
-                <IntentLink href="/plan#foods" className="btn btn-secondary btn-sm">Add or change foods</IntentLink>
-                <IntentLink href="/plan#goals" className="btn btn-secondary btn-sm">Change goals</IntentLink>
+                {hasLocks && <Button type="button" variant="outline" onClick={() => { weekActions.clearLocks(); setTimeout(onRun, 0); }}>Unlock all days and foods</Button>}
+                {result.diagnosis === 'time' && <Button type="button" variant="outline" onClick={onRun}>Try again</Button>}
+                <Button asChild variant="outline"><IntentLink href="/plan#foods">Add or change foods</IntentLink></Button>
+                <Button asChild variant="outline"><IntentLink href="/plan#goals">Change goals</IntentLink></Button>
             </div>
         </section>
     );
@@ -267,100 +288,102 @@ export default function WeekPlannerApp() {
 
     if (!planner.hydrated) {
         return (
-            <main className="container main">
-                <h1 className="section-title" style={{ marginBottom: 16 }}>Plan your week</h1>
-                <div className="skeleton sk-panel planner-pending" aria-hidden="true" />
-            </main>
+            <PageContainer width="wide" className={PAGE}>
+                <Decor />
+                <h1 className={cn(H1, 'mb-4')}>Plan your week</h1>
+                <Skeleton className="planner-pending rounded-xl" aria-hidden="true" />
+            </PageContainer>
         );
     }
 
     return (
-        <main className={`container main ${styles.printRoot}`} data-week-print>
-            <div className={styles.printHide} style={{ marginBottom: 8 }}>
-                <IntentLink href="/plan#plan" className="small"><Icon name="arrowLeft" size={14} /> Back to your day plan</IntentLink>
+        <PageContainer width="wide" className={cn(PAGE, PRINT_ROOT)} data-week-print>
+            <Decor />
+            <div className="mb-3 print:hidden">
+                <IntentLink href="/plan#plan" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary no-underline hover:text-primary-hover hover:underline"><Icon name="arrowLeft" size={14} /> Back to your day plan</IntentLink>
             </div>
-            <h1 className="section-title" style={{ marginBottom: 4 }}>Plan your week</h1>
-            <p className="secondary" style={{ marginBottom: 16 }}>
+            <h1 className={H1}>Plan your week</h1>
+            <p className="mt-2 mb-6 max-w-[44rem] text-lg text-muted-foreground">
                 Seven days from your foods and goals: different foods on different days, leftovers for recipes, and one grocery list.
             </p>
 
             {openState === 'opening' && (
-                <div className="callout callout-info" role="status" style={{ marginBottom: 16 }}><span className="spinner" style={{ color: 'var(--primary)' }} /> Opening your saved week…</div>
+                <Alert variant="info" role="status" className="mb-4"><Spinner /><div className="col-start-2">Opening your saved week…</div></Alert>
             )}
             {openState !== null && openState !== 'opening' && (
-                <div className="callout callout-warn" role="alert" style={{ marginBottom: 16 }}>
-                    <span className="callout-icon"><Icon name="alert" /></span><span>{OPEN_MESSAGES[openState]}</span>
-                </div>
+                <Alert variant="warning" role="alert" className="mb-4">
+                    <Icon name="alert" /><div className="col-start-2">{OPEN_MESSAGES[openState]}</div>
+                </Alert>
             )}
             {latest && !week.result && openState === null && (
-                <div className="callout callout-info" role="note" style={{ marginBottom: 16 }} data-testid="saved-week-offer">
-                    <span className="callout-icon"><Icon name="info" /></span>
-                    <div className="row-wrap" style={{ flex: 1 }}>
-                        <span style={{ flex: 1, minWidth: 200 }}><span className="callout-title">Your last week:</span> {latest.title}</span>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { setOpenState('opening'); setOpenState(await openSaved(latest)); setLatest(null); }}>Open it</button>
+                <Alert variant="info" role="note" className="mb-4" data-testid="saved-week-offer">
+                    <Icon name="info" />
+                    <div className={ALERT_ROW}>
+                        <span className="min-w-[200px] flex-1"><span className="font-bold">Your last week:</span> {latest.title}</span>
+                        <Button type="button" variant="outline" onClick={async () => { setOpenState('opening'); setOpenState(await openSaved(latest)); setLatest(null); }}>Open it</Button>
                     </div>
-                </div>
+                </Alert>
             )}
 
-            <div className="stack-lg">
+            <div className="flex flex-col gap-6">
                 <Settings week={week} planner={planner} onRun={run} />
 
                 {week.status === 'error' && (
-                    <div className="callout callout-danger" role="alert">
-                        <span className="callout-icon"><Icon name="alert" /></span>
-                        <div className="row-wrap" style={{ flex: 1 }}>
-                            <span style={{ flex: 1, minWidth: 200 }}>{week.error}</span>
-                            <button type="button" className="btn btn-secondary btn-sm" onClick={run}><Icon name="refresh" size={14} /> Try again</button>
+                    <Alert variant="destructive" role="alert">
+                        <Icon name="alert" />
+                        <div className={ALERT_ROW}>
+                            <span className="min-w-[200px] flex-1">{week.error}</span>
+                            <Button type="button" variant="outline" onClick={run}><Icon name="refresh" size={14} /> Try again</Button>
                         </div>
-                    </div>
+                    </Alert>
                 )}
 
                 {week.stale && result && (
-                    <div className={`callout callout-info ${styles.printHide}`} role="status">
-                        <span className="callout-icon"><Icon name="info" /></span>
-                        <div className="row-wrap" style={{ flex: 1 }}>
-                            <span style={{ flex: 1, minWidth: 200 }}><span className="callout-title">Your foods, goals or settings changed.</span> This week is out of date.</span>
-                            <button type="button" className="btn btn-primary btn-sm" onClick={hasLocks ? replan : run}><Icon name="refresh" size={14} /> Update the week</button>
+                    <Alert variant="info" role="status" className={cn(FADE_IN, 'print:hidden')}>
+                        <Icon name="info" />
+                        <div className={ALERT_ROW}>
+                            <span className="min-w-[200px] flex-1"><span className="font-bold">Your foods, goals or settings changed.</span> This week is out of date.</span>
+                            <Button type="button" onClick={hasLocks ? replan : run}><Icon name="refresh" size={14} /> Update the week</Button>
                         </div>
-                    </div>
+                    </Alert>
                 )}
 
-                {busy && !result && <div className="skeleton sk-panel" aria-hidden="true" style={{ height: 320 }} />}
+                {busy && !result && <Skeleton className="h-80 rounded-xl" aria-hidden="true" />}
 
                 {result && !result.success && <Infeasible result={result} planner={planner} onRun={hasLocks ? replan : run} hasLocks={hasLocks} />}
 
                 {success && (
-                    <div className={`stack-lg${busy ? ' is-updating' : ''}`} aria-busy={busy}>
-                        <section className="panel fade-in" aria-labelledby="week-title">
-                            <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
-                                <div style={{ flex: 1, minWidth: 220 }}>
-                                    <p className="eyebrow">Your week · {presetTitle(planner.presetId)}</p>
-                                    <h2 className="section-title" id="week-title" ref={headingRef} tabIndex={-1} style={{ marginTop: 4 }}>
-                                        {busy && <span className="spinner" style={{ color: 'var(--primary)', marginRight: 10, display: 'inline-block' }} />}
+                    <div className={cn('flex flex-col gap-6', busy && UPDATING)} aria-busy={busy}>
+                        <section className={cn(CARD, FADE_IN, 'rounded-2xl md:p-7')} aria-labelledby="week-title">
+                            <div className="mb-5 flex flex-wrap items-start gap-x-6 gap-y-4">
+                                <div className="min-w-[220px] flex-1">
+                                    <p className={EYEBROW}>Your week · {presetTitle(planner.presetId)}</p>
+                                    <h2 className="mt-2 text-[1.75rem] leading-tight tracking-[-0.015em] md:text-[2.25rem]" id="week-title" ref={headingRef} tabIndex={-1}>
+                                        {busy && <Spinner className="mr-2.5 inline-block size-6 align-[-2px] text-primary" />}
                                         {weekHeadline(success)}
                                     </h2>
-                                    <p className="panel-sub">
+                                    <p className={cn(PANEL_SUB, 'mt-2')}>
                                         Amounts are for each day. Tap <Icon name="pin" size={12} /> to keep a day or a food, then re-plan the rest.
                                         {success.solver.status === 'time_limit' && ' This is a good week, but the planner ran out of time before proving it the best one.'}
                                     </p>
                                 </div>
-                                <div className={`row-wrap ${styles.printHide}`}>
-                                    <button type="button" className="btn btn-primary btn-sm" onClick={replan} disabled={busy} data-testid="replan">
+                                <div className="flex flex-wrap gap-2 print:hidden">
+                                    <Button type="button" onClick={replan} disabled={busy} data-testid="replan">
                                         <Icon name="refresh" size={14} /> {hasLocks ? 'Re-plan the rest' : 'Re-plan the week'}
-                                    </button>
-                                    {hasLocks && <button type="button" className="btn btn-ghost btn-sm" onClick={weekActions.clearLocks} disabled={busy}>Unlock all</button>}
+                                    </Button>
+                                    {hasLocks && <Button type="button" variant="ghost" onClick={weekActions.clearLocks} disabled={busy}>Unlock all</Button>}
                                 </div>
                             </div>
                             {success.varietyUsed !== undefined && (
-                                <div className="callout callout-info" role="note" style={{ marginBottom: 12 }} data-testid="variety-raised">
-                                    <span className="callout-icon"><Icon name="info" /></span>
-                                    <span className="small">
+                                <Alert variant="info" role="note" className="mb-4" data-testid="variety-raised">
+                                    <Icon name="info" />
+                                    <span className="col-start-2 text-sm">
                                         Your goals couldn&apos;t all be met with each food on at most {success.settings.maxDaysPerFood} days, so this week allows {success.varietyUsed === success.settings.days ? 'any food on any day' : `up to ${success.varietyUsed} days`}. Add more foods for more variety.
                                     </span>
-                                </div>
+                                </Alert>
                             )}
                             <WeekDays days={success.days!} foods={foods} lockedDays={week.lockedDays} lockedItems={week.lockedItems} busy={busy} />
-                            <div style={{ marginTop: 16 }}><Variety result={success} /></div>
+                            <div className="mt-5"><Variety result={success} /></div>
                         </section>
 
                         <GoalsSummary result={success} />
@@ -373,18 +396,18 @@ export default function WeekPlannerApp() {
                         <GroceryList days={success.days!} foods={foods} checked={week.checked} />
 
                         {(success.warnings?.length ?? 0) > 0 && (
-                            <p className="small muted">
+                            <p className="text-sm text-subtle-foreground">
                                 {success.warnings!.length} {success.warnings!.length === 1 ? 'food is' : 'foods are'} missing some USDA data, counted as 0, so real totals can be higher.
                             </p>
                         )}
-                        <p className="tiny muted">
+                        <p className="text-xs text-subtle-foreground">
                             {user ? (week.run?.ownerId ? 'Saved to your account and this browser.' : 'Saved in this browser.') : 'Saved in this browser.'}
                             {success.solver.ms > 0 && ` Planned in ${fmtNumber(success.solver.ms / 1000, { decimals: 1 })} s.`}
                         </p>
                     </div>
                 )}
             </div>
-        </main>
+        </PageContainer>
     );
 }
 

@@ -16,7 +16,7 @@ export default function FoodCard({ food }: { food: Food }) {
     const kcal = nv(food, 'calories');
     return (
         <IntentLink href={foodPath(food)} title={food.description}
-            className="group flex min-w-0 flex-1 flex-col gap-0.5 rounded-xl border border-border bg-card p-4 text-inherit no-underline shadow-card transition-[border-color,box-shadow,transform] duration-150 outline-none hover:-translate-y-px hover:border-primary/40 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/45 sm:p-[18px]">
+            className="group flex min-w-0 flex-1 flex-col gap-0.5 rounded-xl border border-border bg-card p-4 text-inherit no-underline shadow-card transition-[border-color,box-shadow,transform] duration-150 outline-none hover:-translate-y-px hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:p-[18px]">
             <span className="font-heading text-lg leading-snug font-semibold group-hover:text-primary">{name}</span>
             <span className="truncate text-[13px] text-muted-foreground">{detail || ' '}</span>
             <span className="mt-1.5 text-[13px] text-muted-foreground tabular-nums">

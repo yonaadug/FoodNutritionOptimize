@@ -115,7 +115,7 @@ function IngredientRow({ row, index, onAmount, onFood, onRemove }: {
                         <label className="sr-only" htmlFor={unitId}>Unit for {row.name}</label>
                         <NativeSelect
                             id={unitId}
-                            wrapperClassName="w-[96px] max-[680px]:w-[116px]"
+                            wrapperClassName="w-[116px]"
                             className="pr-8 pl-2.5"
                             value={unitValue}
                             onChange={e => onAmount(row.id, row.quantity, e.target.value || null)}

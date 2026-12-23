@@ -6,7 +6,7 @@ import { getBestSources, sortableNutrients } from '@/lib/db';
 import { dailyValueOf, fmt, nutrientKeyFromSlug, nutrientName, nutrientUnitOf } from '@/lib/food-page';
 import FoodResultRow from '@/components/explore/FoodResultRow';
 import { FOOD_MOLECULES, moleculesFor, PageDecor } from '@/components/decor';
-import Breadcrumb from '@/components/food/Breadcrumb';
+import Breadcrumb from '@/components/ui/breadcrumb';
 import PageContainer from '@/components/shell/PageContainer';
 import { Card } from '@/components/ui/card';
 

@@ -5,8 +5,18 @@
  * --decor-* tokens in app/globals.css.
  */
 
-/* ---- the vine across the top of every page, behind the header ---- */
+/* ---- the vine across the top of every page, behind the header ----
+   The art keeps its own scale (1200x260 px; 0.6 of that on phones) and repeats sideways,
+   every other copy mirrored so the stem runs on unbroken. Two masks keep it off the text:
+   over the page's content column it fades out by --vine-clear (above the first line, a
+   breadcrumb or eyebrow at about 133px down the page); in the margins beside the column it
+   can hang lower, fading out near the bottom of its box. */
 .top {
+  --vine-scale: 1;
+  --vine-column: var(--page-wide); /* the widest column, unless the page's PageDecor says otherwise */
+  --vine-solid: 100px; /* box px: page y 70, just under the 77px header */
+  --vine-clear: 156px; /* box px: page y 126 */
+  --vine-edge: calc(50% - var(--vine-column) / 2);
   position: absolute;
   top: -30px;
   left: 0;
@@ -16,22 +26,41 @@
   overflow: hidden;
   pointer-events: none;
   user-select: none;
-  /* On wide screens the art is cropped at the box's bottom: fade it out rather than cut it. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
-  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image:
+    linear-gradient(to bottom, #000 var(--vine-solid), transparent var(--vine-clear)),
+    linear-gradient(to right, #000 calc(var(--vine-edge) - 24px), transparent calc(var(--vine-edge) + 16px),
+      transparent calc(100% - var(--vine-edge) - 16px), #000 calc(100% - var(--vine-edge) + 24px)),
+    linear-gradient(to bottom, #000 72%, transparent);
+  mask-composite: add, intersect;
 }
-.top img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: left top;
+:global(body:has([data-decor-vine][data-content='reading'])) .top { --vine-column: var(--page-reading); }
+:global(body:has([data-decor-vine][data-content='default'])) .top { --vine-column: var(--page-default); }
+.topStrip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
   opacity: var(--decor-vine-opacity);
 }
-/* A page whose side vine is on the right anchors the top vine on the right too. */
-:global(body:has([data-decor-vine='right'])) .top img { object-position: right top; }
+.topStrip img {
+  display: block;
+  flex: none;
+  width: calc(1200px * var(--vine-scale));
+  height: calc(260px * var(--vine-scale));
+}
+.topStrip img[data-mirror] { transform: scaleX(-1); }
+/* A page whose side vine is on the right runs the top vine from the right too. */
+:global(body:has([data-decor-vine='right'])) .topStrip { left: auto; right: 0; transform: scaleX(-1); }
 @media (max-width: 959px) {
-  .top { top: -24px; height: 150px; }
+  .top {
+    --vine-scale: 0.6;
+    --vine-column: 200vw; /* no margins beside the column on narrow screens */
+    --vine-solid: 116px; /* page y 92, under the phone header's first row */
+    --vine-clear: 172px; /* page y 148, above the first line at 157 */
+    top: -24px;
+    height: 150px;
+  }
 }
 
 /* ---- the side vine and the molecule column ----

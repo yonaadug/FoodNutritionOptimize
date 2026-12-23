@@ -82,13 +82,14 @@
   --page-reading: 760px;
   --page-default: 1120px;
   --page-wide: 1280px;
-  --header-height: 76px;
+  /* The sticky header's height, measured: 16 + 44 + 16 + a 1px border. */
+  --header-height: 77px;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* Phones: the header's navigation is a second row. */
+/* Phones: the header's navigation is a second row (12 + 44 + 6 + 44 + 10 + 1). */
 @media (max-width: 767px) {
-  :root { --header-height: 112px; }
+  :root { --header-height: 117px; }
 }
 
 [data-theme='dark'] {

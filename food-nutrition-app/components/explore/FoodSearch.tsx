@@ -245,7 +245,7 @@ export default function FoodSearch({ initial, foodCount, hero, headingId, childr
                                     <Icon name="clock" size={14} /> {r}
                                 </Chip>
                                 <button type="button"
-                                    className="relative inline-flex h-10 w-9 items-center justify-center rounded-r-full border-l border-background bg-chip text-subtle-foreground transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-danger focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                                    className="relative inline-flex h-10 w-9 items-center justify-center rounded-r-full border-l border-background bg-chip text-subtle-foreground transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                                     aria-label={`Remove ${r} from recent searches`} onClick={() => recentSearches.remove(r)}>
                                     <Icon name="x" size={13} />
                                 </button>

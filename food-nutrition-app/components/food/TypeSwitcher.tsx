@@ -54,7 +54,7 @@ export default function TypeSwitcher({ foodId, name, types, serving, children }:
                             onClick={() => (open ? close() : setOpen(true))}
                             className={cn(
                                 'relative inline-flex min-h-11 max-w-full items-center gap-2 rounded-md border-[1.5px] border-input bg-card py-2 pr-10 pl-3.5 text-left text-base text-foreground',
-                                'transition-[color,border-color,box-shadow] outline-none hover:border-subtle-foreground/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30',
+                                'transition-[color,border-color,box-shadow] outline-none hover:border-subtle-foreground/50 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring',
                                 TYPES_OPEN,
                             )}>
                             <span className="min-w-0 [overflow-wrap:anywhere]">{current.label}</span>

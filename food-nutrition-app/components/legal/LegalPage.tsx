@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { FOOD_MOLECULES, PageDecor } from '@/components/decor';
 import PageContainer from '@/components/shell/PageContainer';
 import IntentLink from '@/components/ui/IntentLink';
@@ -5,7 +6,8 @@ import {
     CONTACT_EMAIL, formatLegalDate, LEGAL_DRAFT, LEGAL_EFFECTIVE_DATE, LEGAL_PATHS, POLICY_TITLES, POLICY_VERSIONS, type PolicyKey,
 } from '@/lib/legal';
 import DraftNote from './DraftNote';
-import { Breadcrumb, PROSE } from './prose';
+import Breadcrumb from '@/components/ui/breadcrumb';
+import { PROSE } from './prose';
 
 /**
  * The frame every legal page shares: title, effective date and version, the draft note
@@ -61,7 +63,7 @@ export default function LegalPage({ policy, sections, intro, children }: {
     return (
         <PageContainer className="flex flex-col gap-8 pt-10 pb-16 md:pt-14">
             <PageDecor vine="right" molecules={FOOD_MOLECULES} />
-            <Breadcrumb current={POLICY_TITLES[policy]} />
+            <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: POLICY_TITLES[policy] }]} />
             <article className="flex flex-col gap-6" aria-labelledby="legal-title">
                 <header className="flex flex-col gap-3">
                     <h1 id="legal-title" className="text-[2.5rem] leading-[1.05] tracking-[-0.02em] md:text-[3.25rem]">{POLICY_TITLES[policy]}</h1>
@@ -75,8 +77,8 @@ export default function LegalPage({ policy, sections, intro, children }: {
                     <strong className="font-heading text-lg font-semibold">On this page</strong>
                     <ol className="mt-2 list-decimal gap-x-8 pl-5 marker:text-subtle-foreground sm:columns-2">
                         {sections.map(s => (
-                            <li key={s.id} className="mb-1 break-inside-avoid">
-                                <a href={`#${s.id}`} className="text-primary underline-offset-2 hover:text-primary-hover hover:underline">{s.title}</a>
+                            <li key={s.id} className="break-inside-avoid">
+                                <a href={`#${s.id}`} className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:text-primary-hover hover:underline">{s.title}</a>
                             </li>
                         ))}
                     </ol>
@@ -84,7 +86,7 @@ export default function LegalPage({ policy, sections, intro, children }: {
                 <div className={PROSE}>{children}</div>
                 <p className="border-t border-border pt-5 text-[15px] text-muted-foreground">
                     See also: {others.map((k, i) => (
-                        <span key={k}>{i > 0 && ' · '}<IntentLink href={LEGAL_PATHS[k]}>{POLICY_TITLES[k]}</IntentLink></span>
+                        <Fragment key={k}>{i > 0 && ' · '}<IntentLink href={LEGAL_PATHS[k]}>{POLICY_TITLES[k]}</IntentLink></Fragment>
                     ))}. Questions: <Mail />.
                 </p>
             </article>

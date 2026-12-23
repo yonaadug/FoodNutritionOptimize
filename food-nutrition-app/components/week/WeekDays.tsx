@@ -23,7 +23,8 @@ interface Props {
 }
 
 /** The pin that keeps a day or a food when the rest is planned again. Not printed. */
-const LOCK = 'rounded-sm border-border bg-card text-subtle-foreground hover:border-input hover:bg-card hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground print:hidden';
+/** The lock buttons look 36px (28px in the seven-column grid) and reach 44px with an invisible hit area. */
+const LOCK = 'relative after:absolute after:-inset-1 min-[1180px]:after:-inset-2 rounded-sm border-border bg-card text-subtle-foreground hover:border-input hover:bg-card hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground print:hidden';
 
 function roleTag(e: WeekEntry): string | null {
     if (e.role === 'leftover') return `Leftovers · ${e.servings ?? 1} ${e.servings === 1 ? 'serving' : 'servings'}`;
@@ -69,11 +70,11 @@ export default function WeekDays({ days, foods, lockedDays, lockedItems, busy }:
     return (
         <div>
             <div className="mb-3 max-w-full overflow-x-auto md:hidden print:hidden" data-testid="day-picker">
-                <div className="flex w-full flex-nowrap gap-0.5 rounded-full border border-border bg-surface-2 p-1" role="tablist" aria-label="Day">
+                <div className="flex w-full flex-nowrap gap-0 rounded-full border border-border bg-surface-2 p-0.5" role="tablist" aria-label="Day">
                     {days.map(d => (
                         <button key={d.index} type="button" role="tab" aria-selected={selected === d.index} aria-controls={`week-day-${d.index}`}
                             onClick={() => setSelected(d.index)}
-                            className="h-10 min-w-0 flex-1 rounded-full px-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-card aria-selected:font-bold aria-selected:text-foreground aria-selected:shadow-sm">
+                            className="h-11 min-w-11 flex-1 rounded-full px-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-card aria-selected:font-bold aria-selected:text-foreground aria-selected:shadow-sm">
                             {DAY_SHORT[d.index] ?? d.index + 1}
                         </button>
                     ))}

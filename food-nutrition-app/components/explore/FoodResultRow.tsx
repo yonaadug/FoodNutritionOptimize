@@ -28,7 +28,7 @@ export function LimitedDataBadge({ title }: { title?: string }) {
 export const RESULT_CARD = 'rounded-xl border border-border bg-card text-card-foreground shadow-card transition-[border-color,box-shadow] duration-150';
 
 /** The classes of a result link; FoodSearch's arrow keys move between `[data-result-link]`. */
-export const RESULT_LINK = 'group/result flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-xl px-5 py-5 text-inherit no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/45 sm:px-6 sm:py-[22px]';
+export const RESULT_LINK = 'group/result flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-xl px-5 py-5 text-inherit no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-6 sm:py-[22px]';
 
 /** Result cards while results load (hidden from screen readers: the status line says "Searching…"). */
 export function ResultCardSkeleton({ count = 5 }: { count?: number }) {

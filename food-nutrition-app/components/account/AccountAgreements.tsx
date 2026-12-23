@@ -40,7 +40,7 @@ export default async function AccountAgreements({ userId }: { userId: string }) 
                     </div>
                     {ORDER.map(k => (
                         <div key={k} className="contents">
-                            <dt><IntentLink href={LEGAL_PATHS[k]}>{POLICY_TITLES[k]}</IntentLink></dt>
+                            <dt><IntentLink href={LEGAL_PATHS[k]} className="inline-flex min-h-11 items-center text-primary underline underline-offset-2">{POLICY_TITLES[k]}</IntentLink></dt>
                             <dd className="mb-1.5 [overflow-wrap:anywhere] min-[481px]:mb-0">Version <span data-testid={`consent-version-${k}`}>{record.versions[k]}</span>{consent.changed.includes(k) ? ' (since updated)' : ''}</dd>
                         </div>
                     ))}

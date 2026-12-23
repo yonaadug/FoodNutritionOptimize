@@ -3,8 +3,8 @@ import { getDbInfo, getMeta } from '@/lib/db';
 import { LEGAL_DRAFT, LEGAL_PATHS } from '@/lib/legal';
 
 const LINK = 'text-muted-foreground underline decoration-1 underline-offset-2 hover:text-primary';
-/** Phones: a two-column grid, with targets tall enough to tap. */
-const LEGAL_LINK = `${LINK} inline-block py-2.5 md:py-0`;
+/** Each legal link is a 44px target (a two-column grid on phones). */
+const LEGAL_LINK = `${LINK} inline-flex min-h-11 items-center`;
 
 interface MetaInfo { foodCount: number; release: string | null; downloadPage: string | null }
 
@@ -58,11 +58,11 @@ export default function SiteFooter() {
                 </div>
                 {/* Washington's My Health My Data Act wants the health data policy linked from the homepage. This footer is on every page. */}
                 <nav aria-label="Legal" className="md:max-w-[22rem]">
-                    <ul className="grid grid-cols-2 gap-x-4 md:flex md:flex-wrap md:justify-end md:gap-x-5 md:gap-y-1">
+                    <ul className="grid grid-cols-2 gap-x-4 md:-mt-3 md:flex md:flex-wrap md:justify-end md:gap-x-5">
                         <li><IntentLink className={LEGAL_LINK} href={LEGAL_PATHS.privacy}>Privacy Policy</IntentLink></li>
                         <li><IntentLink className={LEGAL_LINK} href={LEGAL_PATHS.healthData}>Consumer Health Data Privacy Policy</IntentLink></li>
                         <li><IntentLink className={LEGAL_LINK} href={LEGAL_PATHS.terms}>Terms of Use</IntentLink></li>
-                        {LEGAL_DRAFT && <li className="py-2.5 md:py-0">Drafts, under legal review</li>}
+                        {LEGAL_DRAFT && <li className="flex min-h-11 items-center">Drafts, under legal review</li>}
                     </ul>
                 </nav>
             </div>

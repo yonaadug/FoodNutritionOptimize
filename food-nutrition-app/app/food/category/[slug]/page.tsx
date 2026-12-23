@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { getCategories, getFoodsInCategory } from '@/lib/db';
 import FoodResultRow from '@/components/explore/FoodResultRow';
 import { FOOD_MOLECULES, moleculesFor, PageDecor } from '@/components/decor';
-import Breadcrumb from '@/components/food/Breadcrumb';
+import Breadcrumb from '@/components/ui/breadcrumb';
 import PageContainer from '@/components/shell/PageContainer';
 import { Button } from '@/components/ui/button';
 import Icon from '@/components/ui/Icon';

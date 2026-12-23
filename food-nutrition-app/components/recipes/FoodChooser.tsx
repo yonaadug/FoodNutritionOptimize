@@ -89,7 +89,7 @@ export default function FoodChooser({ row, onPick, onClose }: {
                         <li key={o.fdcId}>
                             <button
                                 type="button"
-                                className="flex min-h-11 w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-left text-[15px] text-foreground transition-colors outline-none hover:enabled:border-primary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-55"
+                                className="flex min-h-11 w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-left text-[15px] text-foreground transition-colors outline-none hover:enabled:border-primary focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55"
                                 disabled={picking !== null}
                                 onClick={() => void pick(o.fdcId)}
                             >

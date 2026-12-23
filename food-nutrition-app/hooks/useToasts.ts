@@ -11,6 +11,8 @@ export interface Toast {
     message: string;
     tone?: 'success' | 'info';
     action?: { label: string; onClick: () => void };
+    /** The page it was shown on: it belongs to that page and goes when the visitor leaves. */
+    path?: string;
 }
 
 const EMPTY: Toast[] = [];
@@ -31,11 +33,20 @@ export function dismissToast(id: number) {
     emit();
 }
 
+/**
+ * Dismiss the toasts shown on other pages (the Toaster calls this on every page change):
+ * "Added Cod to your plan · Open plan" is about the food page, and is stale on /plan.
+ */
+export function dismissToastsNotOn(pathname: string) {
+    for (const t of toasts) if (t.path !== undefined && t.path !== pathname) dismissToast(t.id);
+}
+
 /** Show a short confirmation, e.g. "Added Mushrooms to your foods". */
 export function notify(message: string, opts: { tone?: Toast['tone']; action?: Toast['action']; ms?: number } = {}): number {
     const id = nextId++;
     // Keep at most 3 on screen; newest last.
-    toasts = [...toasts.slice(-2), { id, message, tone: opts.tone ?? 'success', action: opts.action }];
+    const path = typeof window === 'undefined' ? undefined : window.location.pathname;
+    toasts = [...toasts.slice(-2), { id, message, tone: opts.tone ?? 'success', action: opts.action, path }];
     emit();
     if (typeof window !== 'undefined') {
         timers.set(id, setTimeout(() => dismissToast(id), opts.ms ?? 5000));

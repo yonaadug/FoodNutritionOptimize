@@ -87,7 +87,23 @@ paint (the saved choice, else the OS preference) and flipped by `ThemeToggle`. T
 | Small inner pieces | `rounded-lg` (16px), `rounded-sm` (8px) |
 | Card shadow | `shadow-card`; menus and dialogs `shadow-lg` |
 
-No gradient washes, no emoji, 44px touch targets.
+No gradient washes, no emoji.
+
+### Touch targets and focus
+
+- **Every control is at least 44x44px** to tap. When the look should stay smaller (a 36px
+  `sm` button, a 20px breadcrumb link, a 28px lock button), keep the look and add an
+  invisible hit area: `relative after:absolute after:-inset-y-3` (or `before:` when
+  `after:` is taken). The shared components already do this (`Button` `sm`/`icon-sm`,
+  `Tabs`, `ToggleGroup`, `Switch`, `Chip`, `Breadcrumb`); leave 4px between neighbours so
+  hit areas don't overlap. Links inside a sentence are exempt. For a checkbox or radio,
+  make the whole label row the target (`min-h-11 py-2.5`).
+- **Focus** is a solid 2px ring in `ring` (the primary green) with a 2px gap:
+  `focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2
+  focus-visible:ring-offset-background`. That's at least 3:1 against every surface in both
+  themes; never use a translucent ring (`ring-ring/40` measured 2.1:1). Bordered controls
+  turn their border `ring` and add `ring-1` (2.5px in all). Inside a scroller
+  (`overflow: auto`, which clips an outside ring), use `focus-visible:ring-inset`.
 
 ### Layers: why a utility always wins
 
@@ -134,7 +150,8 @@ Each file's top comment says when to use it.
 
 | Component | Notes |
 |---|---|
-| `Button`, `buttonVariants` | Variants `default` (solid green), `outline` (green outline on card, as "Sign in" / "9 types"), `soft`, `secondary` (neutral), `ghost`, `link`, `destructive`. Sizes `default` (44px), `lg` (56px, hero search), `sm` (36px, dense desktop rows only), `icon` (44), `icon-sm` (36), `icon-lg` (56). An icon-only button needs `aria-label`. |
+| `Breadcrumb` | The trail above a title; see "Patterns". |
+| `Button`, `buttonVariants` | Variants `default` (solid green), `outline` (green outline on card, as "Sign in" / "9 types"), `soft`, `secondary` (neutral), `ghost`, `link`, `destructive`. Sizes `default` (44px), `lg` (56px, hero search), `sm` (looks 36px, a 44px target), `icon` (44), `icon-sm` (looks 36px, a 44px target), `icon-lg` (56). An icon-only button needs `aria-label`. |
 | Links as buttons | `<Button asChild variant="outline"><IntentLink href="/plan">Plan a day</IntentLink></Button>`, or `className={buttonVariants({ variant: 'outline' })}` on an `IntentLink`. Never import `next/link` (lib/link-intent.test.ts fails the build). |
 | `Card` + `CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`/`CardAction` | `variant="soft"` for the quiet surface-2 panel. Parts pad 24px sides; or `className="p-6"` and no parts. `asChild` puts the card's look on its one child (`<Card asChild><section aria-labelledby=...>`), instead of `cardVariants()` on a raw element. `CardTitle` is a `div`: put an `h2` inside it (or use `<h2 className="text-2xl">`) when it's a heading. |
 | `Badge` | A label chip that does nothing: `default` (soft green, "USDA Foundation"), `secondary` (neutral, a category), `outline`, `solid`, `success`, `warning`, `destructive`. |
@@ -173,7 +190,11 @@ import { PageDecor, FOOD_MOLECULES, moleculesFor } from '@/components/decor';
 ```
 
 - The **top vine** is on every page already (the layout renders `TopVine`, behind the
-  header). Don't add it.
+  header). Don't add it. It's drawn at a fixed scale (copies side by side on wide
+  screens), and over the content column it fades out by 126px down the page, so nothing
+  in the first content line (a breadcrumb at 133px) sits on it; beside the column it hangs
+  lower. Start a page's first line at least `pt-14` below the header on desktop
+  (`pt-10` on phones) to stay clear of it.
 - **`PageDecor`** adds the side vine and the molecule column. Once per page, as a direct
   child of the page's root, and **nothing between it and `#main` may be positioned**
   (no `relative` on your `<main>`): it's placed against the content area, `#main`, which
@@ -233,9 +254,10 @@ control and a `text-sm text-danger` message tied with `aria-describedby`.
 the page's `<main>` (reading column, side decor) with the card's title as the `<h1>`.
 Inside a panel use `compact`, or `UpgradeCard variant="compact"` for a custom gate.
 
-**Breadcrumb.** `<nav aria-label="Breadcrumb">` with an `ol` (`flex flex-wrap gap-1.5
-text-sm text-subtle-foreground`), links `text-muted-foreground hover:text-primary`, the
-current page `aria-current="page"`.
+**Breadcrumb.** `<Breadcrumb items={[{ label: 'Foods', href: '/' }, { label: name }]} />`
+from `components/ui/breadcrumb.tsx`, on every page that has one: "/" between entries,
+links as 44px targets, the last entry is the page (`aria-current="page"`). Root label
+"Foods" for the food, category, nutrient and methodology pages; "Home" for the policies.
 
 **Loading.** In-page: `Skeleton` shaped like the content. Page changes: the shell's
 skeletons (below).
@@ -245,8 +267,10 @@ skeletons (below).
 - **Header** (`SiteHeader`): logo mark, `NAV_ITEMS` from `lib/nav.ts` as pills (active:
   `primary-soft`), Sign in / account menu, theme switch. Sticky; clear over the vine at the
   top, page-coloured once scrolled. Phones: the nav is a second full-width row of pills.
-  Its height is `--header-height` (76px, 112px on phones), used for `scroll-padding-top`;
-  sticky things in pages go at `top-[calc(var(--header-height)+12px)]`.
+  Its height is `--header-height` (77px; 117px on phones, where the nav is a second row),
+  used for `scroll-padding-top`; sticky things in pages go at
+  `top-[calc(var(--header-height)+12px)]`. If the header changes height, change the
+  variable with it.
 - **Footer** (`SiteFooter`): data credit, disclaimer, legal links. Pages add nothing below
   their `<main>`.
 - **Page changes**: `RouteTransition` cross-fades pages; `NavigationEffects` shows a
@@ -258,10 +282,12 @@ skeletons (below).
 - **Theme on error documents**: some 404s (a `notFound()` in a dynamic page, like
   `/food/999999999`) arrive as Next's bare error document, drawn entirely in the browser,
   where the layout's inline theme script never runs. `ThemeSync` puts `data-theme` back.
-- **Toasts**: `showToast` (`hooks/useToasts.ts`) and the shell's `Toaster`.
+- **Toasts**: `notify()` (`hooks/useToasts.ts`) and the shell's `Toaster`. A toast belongs
+  to the page it was shown on: changing page dismisses it (so "Added Cod · Open plan"
+  doesn't follow you to /plan).
 - **Focus rings**: the base style draws a 2px green outline on `:focus-visible`; the
-  components use a soft ring instead. Don't remove either (`outline-none` only with a
-  visible replacement).
+  components draw the solid ring above ("Touch targets and focus"). Don't remove either
+  (`outline-none` only with a visible replacement).
 - **Bars fixed to the bottom of the screen**: give one the class `bottom-bar` (always shown;
   the planner's `action-bar` counts too) or `bottom-bar-narrow` (shown only below 960px,
   like the recipe editor's calorie bar), and the footer makes room for it. Still leave

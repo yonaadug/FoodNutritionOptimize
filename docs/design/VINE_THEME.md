@@ -2,7 +2,7 @@
 
 The site's look since 2026-12 (owner decision): an off-white page, grape vines in faded,
 painterly green, and black line drawings of micronutrient molecules at the sides. Built on
-shadcn/ui (Tailwind CSS). The approved preview is in `docs/design/preview/` (`home.dc.html`,
+shadcn/ui (Tailwind CSS); how to build pages with it is in [COMPONENTS.md](COMPONENTS.md). The approved preview is in `docs/design/preview/` (`home.dc.html`,
 `food.dc.html`; the `/_blob/...` image urls there are the files in `food-nutrition-app/public/decor/`).
 
 ## Tokens

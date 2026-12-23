@@ -24,6 +24,12 @@ import { nextFromLocation, signInPath } from '@/lib/auth/next-path';
 import type { HistoryItem } from '@/lib/user-store/history';
 import { scrollBehavior } from '@/lib/navigation-ux';
 import InlineScript from '@/components/ui/InlineScript';
+import PageContainer from '@/components/shell/PageContainer';
+import { PageDecor } from '@/components/decor';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/planner/ui';
 
 /**
  * Runs before the first paint of a full page load: marks a browser that already has a plan
@@ -31,6 +37,17 @@ import InlineScript from '@/components/ui/InlineScript';
  * Mirrors what usePlannerState and useStep read.
  */
 const RETURNING_SCRIPT = "try{var a=JSON.parse(localStorage.getItem('selectedFoods')||'[]'),b=JSON.parse(localStorage.getItem('guaranteedFoods')||'[]'),h=location.hash.slice(1),s=(h==='foods'||h==='goals'||h==='plan')?h:localStorage.getItem('nc.step');document.documentElement.setAttribute('data-planner',(a.length||b.length||s==='goals'||s==='plan')?'returning':'new')}catch(e){}";
+
+/** The page column's vertical rhythm (COMPONENTS.md: pt-10 md:pt-14 for pages that aren't heroes). */
+const PAGE = 'pt-8 pb-16 md:pt-12';
+
+/**
+ * The side vine and molecules. The planner's column is 1280px wide, so they only show where
+ * the margins clear it (PageDecor's own floor is for a 1120px column).
+ */
+function Decor() {
+    return <div className="hidden min-[1840px]:block"><PageDecor vine="left" content="default" /></div>;
+}
 
 type OpenState = 'opening' | 'signed-out' | 'not-found' | 'too-long' | 'failed' | null;
 
@@ -166,46 +183,49 @@ export default function PlannerApp() {
     if (!state.hydrated) {
         const noop = () => {};
         return (
-            <main className="container main" data-step={step}>
+            <PageContainer width="wide" className={PAGE} data-step={step}>
                 <InlineScript html={RETURNING_SCRIPT} />
+                <Decor />
                 <div className="planner-welcome-slot">
                     <Welcome onSample={noop} onScratch={noop} loading={false} error={null} />
                 </div>
                 <Stepper step={step} onStep={noop} foodsCount={0} goalsLabel={`${goalsLabel} · ${goalsCount} ${goalsCount === 1 ? 'goal' : 'goals'}`}
                     planLabel={planLabel} planDone={false} />
-                <div className="skeleton sk-panel planner-pending" aria-hidden="true" />
-            </main>
+                <Skeleton className="planner-pending rounded-xl" aria-hidden="true" />
+            </PageContainer>
         );
     }
 
     return (
         <>
-            <main className="container main" data-step={step}>
+            <PageContainer width="wide" className={PAGE} data-step={step}>
+                <Decor />
                 {/* The welcome panel has the page's heading; once it's gone this one takes over. */}
                 {!showWelcome && <h1 className="sr-only">Plan your day</h1>}
 
                 {openState === 'opening' && (
-                    <div className="callout callout-info" role="status" style={{ marginBottom: 16 }}>
-                        <span className="spinner" style={{ color: 'var(--primary)' }} /> Opening your saved plan…
-                    </div>
+                    <Alert variant="info" role="status" className="mb-4">
+                        <Spinner />
+                        <div className="col-start-2">Opening your saved plan…</div>
+                    </Alert>
                 )}
                 {openState !== null && openState !== 'opening' && (
-                    <div className="callout callout-warn" role="alert" style={{ marginBottom: 16 }} data-testid="open-plan-error">
-                        <span className="callout-icon"><Icon name="alert" /></span>
-                        <span>
+                    <Alert variant="warning" role="alert" className="mb-4" data-testid="open-plan-error">
+                        <Icon name="alert" />
+                        <div className="col-start-2">
                             {OPEN_MESSAGES[openState]}{' '}
                             {openState === 'signed-out' && <IntentLink href={signInPath(typeof window === 'undefined' ? null : nextFromLocation(window.location))}>Sign in</IntentLink>}
-                        </span>
-                    </div>
+                        </div>
+                    </Alert>
                 )}
                 {showSavedOffer && (
-                    <div className="callout callout-info" role="note" style={{ marginBottom: 16 }} data-testid="saved-plan-offer">
-                        <span className="callout-icon"><Icon name="info" /></span>
-                        <div className="row-wrap" style={{ flex: 1 }}>
-                            <span style={{ flex: 1, minWidth: 200 }}><span className="callout-title">Your last plan:</span> {latestPlan.title}</span>
-                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openPlanItem(latestPlan)}>Open it</button>
+                    <Alert variant="info" role="note" className="mb-4" data-testid="saved-plan-offer">
+                        <Icon name="info" />
+                        <div className="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <span className="min-w-[200px] flex-1"><span className="font-bold">Your last plan:</span> {latestPlan.title}</span>
+                            <Button type="button" variant="outline" onClick={() => void openPlanItem(latestPlan)}>Open it</Button>
                         </div>
-                    </div>
+                    </Alert>
                 )}
 
                 {showWelcome && (
@@ -218,10 +238,10 @@ export default function PlannerApp() {
 
                 <div key={step} className={stepMoved ? 'step-panel' : undefined}>
                 {step === 'foods' && (
-                    <div className="stack-lg">
-                        <div className="layout-2col">
+                    <div className="flex flex-col gap-6">
+                        <div className="grid items-start gap-6 min-[960px]:grid-cols-[minmax(0,1fr)_380px]">
                             <FoodFinder isAdded={isAdded} onToggle={toggleFood} searchInputRef={searchRef} />
-                            <div className="sticky-col">
+                            <div className="min-w-0 min-[960px]:sticky min-[960px]:top-[calc(var(--header-height)+12px)]">
                                 <YourFoods foods={state.foods} fixedFoods={state.fixedFoods} foodLimits={state.foodLimits}
                                     onCompare={() => { setComparing(true); requestAnimationFrame(() => document.getElementById('compare')?.scrollIntoView({ behavior: scrollBehavior() })); }}
                                     onCleared={() => setWelcomeDismissed(true)}
@@ -243,7 +263,7 @@ export default function PlannerApp() {
                         onTrySample={trySample} sampleLoading={sampleLoading} sampleError={sampleError} />
                 )}
                 </div>
-            </main>
+            </PageContainer>
 
             <ActionBar step={step} foodsCount={foodsCount} goalsLabel={goalsLabel} goalsCount={goalsCount}
                 planning={plan.status === 'loading'} onMakePlan={makePlan} onNext={() => go('goals')} onBack={() => go('foods')} />

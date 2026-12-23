@@ -5,6 +5,9 @@ import FoodLink, { OlderEntryMark } from '@/components/food/FoodLink';
 import { GOAL_KEYS, fmtNumber, nutrientLabel, nutrientUnit, splitFoodName } from '@/components/planner/nutrients';
 import type { Food } from '@/lib/food-types';
 import { isFilled } from '@/lib/nutrient-fill';
+import { Label } from '@/components/ui/label';
+import { Meter } from '@/components/ui/meter';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 export interface BreakdownItem {
     name: string;
@@ -33,36 +36,35 @@ export default function NutrientBreakdown({ items, initial = 'protein_g' }: { it
     }, [items, nutrient]);
 
     return (
-        <div className="stack">
-            <div className="field" style={{ maxWidth: 280 }}>
-                <label htmlFor={selectId} className="field-label">Nutrient</label>
-                <select id={selectId} className="select" value={nutrient} onChange={e => setNutrient(e.target.value)}>
-                    <option value="calories">Calories</option>
-                    {GOAL_KEYS.map(k => <option key={k} value={k}>{nutrientLabel(k)}</option>)}
-                </select>
+        <div className="flex flex-col gap-4">
+            <div className="flex max-w-[280px] flex-col gap-1.5">
+                <Label htmlFor={selectId}>Nutrient</Label>
+                <NativeSelect id={selectId} wrapperClassName="w-full" value={nutrient} onChange={e => setNutrient(e.target.value)}>
+                    <NativeSelectOption value="calories">Calories</NativeSelectOption>
+                    {GOAL_KEYS.map(k => <NativeSelectOption key={k} value={k}>{nutrientLabel(k)}</NativeSelectOption>)}
+                </NativeSelect>
             </div>
             {rows.length === 0 ? (
-                <p className="small muted">None of the foods in this plan provide {nutrientLabel(nutrient)}.</p>
+                <p className="text-sm text-subtle-foreground">None of the foods in this plan provide {nutrientLabel(nutrient)}.</p>
             ) : (
-                <ul className="stack" style={{ listStyle: 'none', margin: 0, padding: 0, gap: 10 }}>
+                <ul className="flex flex-col gap-3">
                     {rows.map((r, i) => (
-                        <li key={i} className="progress-item">
-                            <div className="progress-head">
-                                <span className="progress-name">
+                        <li key={i} className="text-sm">
+                            <div className="mb-1.5 flex justify-between gap-2">
+                                <span className="min-w-0 font-semibold">
                                     {r.food ? <FoodLink food={r.food}>{splitFoodName(r.name).name}</FoodLink> : splitFoodName(r.name).name}
-                                    {r.fixed && <span className="tiny muted"> (fixed)</span>}
+                                    {r.fixed && <span className="text-xs font-normal text-subtle-foreground"> (fixed)</span>}
                                 </span>
-                                <span className="progress-value">{fmtNumber(r.value)} {unit}{isFilled(r.food, nutrient) && <OlderEntryMark />} · {Math.round(r.pct)}%</span>
+                                <span className="shrink-0 text-right text-muted-foreground tabular-nums">{fmtNumber(r.value)} {unit}{isFilled(r.food, nutrient) && <OlderEntryMark />} · {Math.round(r.pct)}%</span>
                             </div>
-                            <div className="progress-track" aria-hidden="true">
-                                <div className="progress-fill" style={{ width: `${r.pct}%`, background: r.fixed ? 'var(--text-muted)' : 'var(--primary)' }} />
-                            </div>
+                            {/* Fixed-amount foods in a quieter colour than the ones the planner chose. */}
+                            <Meter value={r.pct} className={r.fixed ? 'h-2 [&>span]:bg-subtle-foreground' : 'h-2 [&>span]:bg-primary'} />
                         </li>
                     ))}
                 </ul>
             )}
             {missing.length > 0 && (
-                <p className="tiny muted">No data for: {missing.map(m => splitFoodName(m).name).join(', ')}.</p>
+                <p className="text-xs text-subtle-foreground">No data for: {missing.map(m => splitFoodName(m).name).join(', ')}.</p>
             )}
         </div>
     );

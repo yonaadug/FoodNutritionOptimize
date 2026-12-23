@@ -9,8 +9,23 @@ import FoodGroupRow from './FoodGroupRow';
 import { useFoodSearch } from '@/hooks/useFoodSearch';
 import { useTopFoods } from '@/hooks/useTopFoods';
 import { GOAL_KEYS, fmtNumber, nutrientLabel, nutrientUnit, nv, NUTRIENT_GROUPS } from '@/components/planner/nutrients';
+import { PANEL_SUB, PANEL_TITLE, Spinner } from '@/components/planner/ui';
+import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { cardVariants } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 
 const QUICK_SEARCHES = ['oats', 'egg', 'salmon', 'spinach', 'yogurt', 'lentils', 'banana', 'almonds', 'chicken', 'rice', 'tofu', 'broccoli'];
+
+/** Long result lists scroll inside the card, so the basket beside them stays in view. */
+const RESULT_SCROLL = '-mx-2 max-h-[min(62vh,640px)] overflow-y-auto overscroll-contain px-2';
 
 interface FoodFinderProps {
     isAdded: (id: number) => boolean;
@@ -23,26 +38,27 @@ export default function FoodFinder({ isAdded, onToggle, searchInputRef }: FoodFi
     const tabsId = useId();
 
     return (
-        <section className="panel" aria-labelledby={`${tabsId}-title`}>
-            <div className="panel-header" style={{ flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, minWidth: 200 }}>
-                    <h2 className="panel-title" id={`${tabsId}-title`}>Find foods you like</h2>
-                    <p className="panel-sub">Add a handful of foods you&apos;d happily eat. More variety makes goals easier to hit.</p>
+        <section className={cn(cardVariants(), 'min-w-0 gap-0 p-5 sm:p-6')} aria-labelledby={`${tabsId}-title`}>
+            <Tabs value={tab} onValueChange={v => setTab(v === 'best' ? 'best' : 'search')} className="gap-5">
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+                    <div className="min-w-[200px] flex-1">
+                        <h2 className={PANEL_TITLE} id={`${tabsId}-title`}>Find foods you like</h2>
+                        <p className={PANEL_SUB}>Add a handful of foods you&apos;d happily eat. More variety makes goals easier to hit.</p>
+                    </div>
+                    <TabsList aria-label="How to find foods">
+                        <TabsTrigger value="search">Search</TabsTrigger>
+                        <TabsTrigger value="best">Best sources of…</TabsTrigger>
+                    </TabsList>
                 </div>
-                <div className="segmented" role="tablist" aria-label="How to find foods">
-                    <button type="button" role="tab" id={`${tabsId}-tab-search`} aria-controls={`${tabsId}-panel-search`}
-                        aria-selected={tab === 'search'} onClick={() => setTab('search')}>Search</button>
-                    <button type="button" role="tab" id={`${tabsId}-tab-best`} aria-controls={`${tabsId}-panel-best`}
-                        aria-selected={tab === 'best'} onClick={() => setTab('best')}>Best sources of…</button>
-                </div>
-            </div>
 
-            <div role="tabpanel" id={`${tabsId}-panel-search`} aria-labelledby={`${tabsId}-tab-search`} hidden={tab !== 'search'}>
-                <SearchPanel isAdded={isAdded} onToggle={onToggle} inputRef={searchInputRef} />
-            </div>
-            <div role="tabpanel" id={`${tabsId}-panel-best`} aria-labelledby={`${tabsId}-tab-best`} hidden={tab !== 'best'}>
-                {tab === 'best' && <BestSourcesPanel isAdded={isAdded} onToggle={onToggle} />}
-            </div>
+                {/* Kept mounted while hidden, so a search survives a look at the other tab. */}
+                <TabsContent value="search" forceMount className="min-w-0 data-[state=inactive]:hidden">
+                    <SearchPanel isAdded={isAdded} onToggle={onToggle} inputRef={searchInputRef} />
+                </TabsContent>
+                <TabsContent value="best" className="min-w-0">
+                    <BestSourcesPanel isAdded={isAdded} onToggle={onToggle} />
+                </TabsContent>
+            </Tabs>
         </section>
     );
 }
@@ -55,14 +71,14 @@ function SearchPanel({ isAdded, onToggle, inputRef }: { isAdded: (id: number) =>
     const statusId = useId();
 
     return (
-        <div className="stack">
-            <form role="search" onSubmit={e => e.preventDefault()} className="search-box">
+        <div className="flex flex-col gap-3">
+            <form role="search" onSubmit={e => e.preventDefault()} className="relative">
                 <label htmlFor={inputId} className="sr-only">Search foods</label>
-                <span className="search-icon"><Icon name="search" /></span>
-                <input
+                <span className="pointer-events-none absolute top-1/2 left-4 flex -translate-y-1/2 text-subtle-foreground"><Icon name="search" /></span>
+                <Input
                     ref={ref}
                     id={inputId}
-                    className="input"
+                    className="h-[52px] rounded-full pr-12 pl-11 [&::-webkit-search-decoration]:appearance-none"
                     type="search"
                     autoComplete="off"
                     placeholder="Search foods, e.g. oats, salmon, black beans"
@@ -71,14 +87,14 @@ function SearchPanel({ isAdded, onToggle, inputRef }: { isAdded: (id: number) =>
                     aria-describedby={statusId}
                 />
                 {s.query && (
-                    <button type="button" className="icon-btn icon-btn-sm search-clear" aria-label="Clear search"
+                    <Button type="button" variant="ghost" size="icon-sm" className="absolute top-2 right-2 text-muted-foreground" aria-label="Clear search"
                         onClick={() => { s.setQuery(''); ref.current?.focus(); }}>
                         <Icon name="x" size={16} />
-                    </button>
+                    </Button>
                 )}
             </form>
 
-            <p id={statusId} className="small muted" aria-live="polite">
+            <p id={statusId} className="text-[13px] text-subtle-foreground" aria-live="polite">
                 {!s.active ? 'Type at least 2 letters. Results update as you type.'
                     : s.loading ? 'Searching…'
                         : s.error ? ''
@@ -88,10 +104,10 @@ function SearchPanel({ isAdded, onToggle, inputRef }: { isAdded: (id: number) =>
 
             {!s.active && (
                 <div>
-                    <p className="small secondary" style={{ marginBottom: 8 }}>Popular starting points:</p>
-                    <div className="row-wrap">
+                    <p className="mb-2.5 text-sm text-muted-foreground">Popular starting points:</p>
+                    <div className="flex flex-wrap gap-2">
                         {QUICK_SEARCHES.map(q => (
-                            <button key={q} type="button" className="chip chip-btn" onClick={() => { s.setQuery(q); ref.current?.focus(); }}>{q}</button>
+                            <Chip key={q} size="sm" onClick={() => { s.setQuery(q); ref.current?.focus(); }}>{q}</Chip>
                         ))}
                     </div>
                 </div>
@@ -100,33 +116,31 @@ function SearchPanel({ isAdded, onToggle, inputRef }: { isAdded: (id: number) =>
             {s.active && s.loading && <FoodRowSkeleton count={4} />}
 
             {s.active && s.error && (
-                <div className="callout callout-danger" role="alert">
-                    <span className="callout-icon"><Icon name="alert" /></span>
-                    <div className="stack" style={{ gap: 8 }}>
-                        <span><span className="callout-title">Search isn&apos;t working right now.</span> {s.error}</span>
-                        <div><button type="button" className="btn btn-secondary btn-sm" onClick={s.retry}><Icon name="refresh" size={14} /> Try again</button></div>
+                <Alert variant="destructive" role="alert">
+                    <Icon name="alert" />
+                    <div className="col-start-2 flex flex-col items-start gap-2">
+                        <span><AlertTitle className="inline">Search isn&apos;t working right now.</AlertTitle> {s.error}</span>
+                        <Button type="button" variant="outline" onClick={s.retry}><Icon name="refresh" size={14} /> Try again</Button>
                     </div>
-                </div>
+                </Alert>
             )}
 
             {s.active && !s.loading && !s.error && s.groups.length === 0 && (
-                <div className="empty-state">
-                    <div className="empty-icon"><Icon name="search" /></div>
-                    <h3>No foods match &ldquo;{s.query.trim()}&rdquo;</h3>
-                    <p className="small">Try a simpler word (&ldquo;bean&rdquo; instead of &ldquo;black beans canned&rdquo;) or check the spelling.</p>
-                </div>
+                <EmptyState headingLevel={3} icon={<Icon name="search" />}
+                    title={<>No foods match &ldquo;{s.query.trim()}&rdquo;</>}
+                    description={<>Try a simpler word (&ldquo;bean&rdquo; instead of &ldquo;black beans canned&rdquo;) or check the spelling.</>} />
             )}
 
             {s.groups.length > 0 && (
-                <div className="result-scroll">
-                    <ul className="result-list" aria-label="Search results">
+                <div className={RESULT_SCROLL}>
+                    <ul className="flex flex-col" aria-label="Search results">
                         {s.groups.map(g => <FoodGroupRow key={g.key} group={g} query={s.resultsQuery} isAdded={isAdded} onToggle={onToggle} />)}
                     </ul>
                     {s.hasMore && (
-                        <div className="list-footer">
-                            <button type="button" className="btn btn-secondary btn-sm" onClick={s.loadMore} disabled={s.loadingMore}>
-                                {s.loadingMore ? <><span className="spinner" /> Loading…</> : `Show more (${(s.total - s.groups.length).toLocaleString()} left)`}
-                            </button>
+                        <div className="flex justify-center pt-3 pb-1">
+                            <Button type="button" variant="outline" onClick={s.loadMore} disabled={s.loadingMore}>
+                                {s.loadingMore ? <><Spinner /> Loading…</> : `Show more (${(s.total - s.groups.length).toLocaleString()} left)`}
+                            </Button>
                         </div>
                     )}
                 </div>
@@ -145,27 +159,24 @@ function BestSourcesPanel({ isAdded, onToggle }: { isAdded: (id: number) => bool
     const foods = top.foods;
 
     return (
-        <div className="stack">
-            <div className="row-wrap" style={{ alignItems: 'flex-end', gap: 16 }}>
-                <div className="field" style={{ flex: '1 1 220px', maxWidth: 320 }}>
-                    <label className="field-label" htmlFor={selectId}>Show foods richest in</label>
-                    <select id={selectId} className="select" value={nutrient} onChange={e => setNutrient(e.target.value)}>
+        <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+                <div className="flex max-w-80 flex-[1_1_220px] flex-col gap-1.5">
+                    <Label htmlFor={selectId}>Show foods richest in</Label>
+                    <NativeSelect id={selectId} wrapperClassName="w-full" value={nutrient} onChange={e => setNutrient(e.target.value)}>
                         {NUTRIENT_GROUPS.map(g => (
-                            <optgroup key={g.id} label={g.title}>
-                                {g.keys.filter(k => GOAL_KEYS.includes(k)).map(k => <option key={k} value={k}>{nutrientLabel(k)}</option>)}
-                            </optgroup>
+                            <NativeSelectOptGroup key={g.id} label={g.title}>
+                                {g.keys.filter(k => GOAL_KEYS.includes(k)).map(k => <NativeSelectOption key={k} value={k}>{nutrientLabel(k)}</NativeSelectOption>)}
+                            </NativeSelectOptGroup>
                         ))}
-                    </select>
+                    </NativeSelect>
                 </div>
-                <label className="toggle-line" htmlFor={everydayId}>
-                    <span className="switch">
-                        <input id={everydayId} type="checkbox" checked={everyday} onChange={e => setEveryday(e.target.checked)} />
-                        <span className="switch-track" />
-                    </span>
-                    Everyday foods only
-                </label>
+                <div className="flex min-h-11 items-center gap-3">
+                    <Switch id={everydayId} checked={everyday} onCheckedChange={setEveryday} />
+                    <Label htmlFor={everydayId} className="text-[15px] font-semibold text-foreground">Everyday foods only</Label>
+                </div>
             </div>
-            <p className="small muted">
+            <p className="text-[13px] text-subtle-foreground">
                 {everyday
                     ? 'Ranked by a typical serving, with familiar, well-measured foods first. Supplements, powders, organ meats and other specialty items are left out.'
                     : 'Every food, ranked by a typical serving, including supplements, powders, organ meats and other specialty items.'}
@@ -173,18 +184,18 @@ function BestSourcesPanel({ isAdded, onToggle }: { isAdded: (id: number) => bool
 
             {top.loading && <FoodRowSkeleton count={5} />}
             {top.error && (
-                <div className="callout callout-danger" role="alert">
-                    <span className="callout-icon"><Icon name="alert" /></span>
-                    <div className="row-wrap"><span>Couldn&apos;t load this list.</span>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={top.retry}><Icon name="refresh" size={14} /> Try again</button></div>
-                </div>
+                <Alert variant="destructive" role="alert">
+                    <Icon name="alert" />
+                    <div className="col-start-2 flex flex-wrap items-center gap-3"><span>Couldn&apos;t load this list.</span>
+                        <Button type="button" variant="outline" onClick={top.retry}><Icon name="refresh" size={14} /> Try again</Button></div>
+                </Alert>
             )}
             {!top.loading && !top.error && (
                 foods.length === 0
-                    ? <div className="empty-state"><h3>No foods found</h3><p className="small">No foods have data for {nutrientLabel(nutrient)} yet.</p></div>
+                    ? <EmptyState headingLevel={3} title="No foods found" description={<>No foods have data for {nutrientLabel(nutrient)} yet.</>} />
                     : (
-                        <div className="result-scroll">
-                            <ul className="result-list" aria-label={`Foods richest in ${nutrientLabel(nutrient)}`}>
+                        <div className={RESULT_SCROLL}>
+                            <ul className="flex flex-col" aria-label={`Foods richest in ${nutrientLabel(nutrient)}`}>
                                 {foods.map(f => (
                                     <FoodRow key={f.id} food={f} added={isAdded(f.id)} onToggle={onToggle}
                                         highlight={f.best ? `${fmtNumber(f.best.perServing)} ${unit}` : `${fmtNumber(nv(f, nutrient))} ${unit}`}

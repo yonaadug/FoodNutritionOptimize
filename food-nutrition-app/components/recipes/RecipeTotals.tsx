@@ -87,9 +87,10 @@ export default function RecipeTotals({ state, nutrition }: { state: EditorState;
         <aside className="flex min-w-0 flex-col gap-5" id="recipe-totals" aria-label="Nutrition per serving">
             {hasData && (
                 // Below 960px the totals sit under the ingredients: this keeps the headline number in view while editing.
+                // `bottom-bar-narrow`: the shell gives the footer room for it (globals.css).
                 <a
                     href="#recipe-totals"
-                    className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-input bg-card px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-[15px] text-foreground no-underline shadow-lg min-[960px]:hidden"
+                    className="bottom-bar-narrow fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-input bg-card px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] text-[15px] text-foreground no-underline shadow-lg min-[960px]:hidden"
                 >
                     <span><strong className="tabular-nums">{calories?.incomplete ? '≥ ' : ''}{fmt(calories?.value, 0)} kcal</strong> per serving</span>
                     <span className="text-sm font-bold text-primary">See totals</span>

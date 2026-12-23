@@ -8,7 +8,7 @@ const twMerge = extendTailwindMerge<'page-width'>({
             shadow: ['card'],
         },
         classGroups: {
-            'page-width': ['page-reading', 'page-default', 'page-wide', 'container'],
+            'page-width': ['page-reading', 'page-default', 'page-wide'],
         },
     },
 });

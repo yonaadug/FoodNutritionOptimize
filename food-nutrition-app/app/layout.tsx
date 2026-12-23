@@ -5,6 +5,7 @@ import '@fontsource-variable/nunito-sans/wght.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import TopVine from '@/components/decor/TopVine';
+import ThemeSync from '@/components/shell/ThemeSync';
 import SiteHeader, { SkipLink } from '@/components/shell/SiteHeader';
 import SiteFooter from '@/components/shell/SiteFooter';
 import { Suspense } from 'react';
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <script dangerouslySetInnerHTML={{ __html: themeScript }} />
             </head>
             <body>
+                <ThemeSync />
                 <SkipLink />
                 <TopVine />
                 <SiteHeader />

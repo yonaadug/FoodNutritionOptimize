@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { LoaderCircleIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import IntentLink from '@/components/ui/IntentLink';
 import Icon from '@/components/ui/Icon';
 import { Badge } from '@/components/ui/badge';
@@ -59,9 +59,6 @@ function spokenKcal(t: FoodTypeOption): string {
 }
 
 /** A small spinning circle for "loading" (the text beside it says what's happening). */
-export function Spinner({ className }: { className?: string }) {
-    return <LoaderCircleIcon aria-hidden="true" className={cn('size-4 shrink-0 animate-spin', className)} />;
-}
 
 /** One type in the picker: a link (open its page) or a toggle (add it to a list). On phones the label takes its own line. */
 const TYPE_ITEM = cn(

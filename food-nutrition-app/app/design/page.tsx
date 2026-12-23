@@ -18,7 +18,9 @@ import {
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { MeterRow } from '@/components/ui/meter';
+import { Meter, MeterRow } from '@/components/ui/meter';
+import { Spinner } from '@/components/ui/spinner';
+import Icon from '@/components/ui/Icon';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -169,6 +171,15 @@ export default function DesignPage() {
                     <p className="text-sm">USDA FoodData Central, Foundation Foods, FDC ID <a href="https://fdc.nal.usda.gov/">2684444</a>.</p>
                 </Card>
                 <Progress value={62} aria-label="Goals met" />
+                <div className="grid gap-3 sm:grid-cols-2">
+                    {(['default', 'met', 'low', 'high', 'uncertain', 'neutral'] as const).map((tone, i) => (
+                        <div key={tone} className="flex flex-col gap-1.5 text-sm">
+                            <span className="font-semibold">{tone}{i === 4 && ' (with a min marker, role=meter)'}</span>
+                            <Meter value={40 + i * 10} tone={tone} marker={i === 4 ? 60 : undefined} label={i === 4 ? 'Vitamin A: 700 mcg, goal 900 to 3000 mcg' : undefined} now={i === 4 ? 700 : undefined} max={i === 4 ? 3000 : undefined} />
+                        </div>
+                    ))}
+                </div>
+                <p className="flex items-center gap-2 text-sm"><Spinner /> Planning… <Spinner className="size-6 text-primary" label="Loading" /></p>
             </Section>
 
             <Section title="Data table">
@@ -241,6 +252,10 @@ export default function DesignPage() {
                 <UpgradeCard title="Plan a whole week" description="Seven days of meals that meet your goals, with a grocery list."
                     features={['Seven days, not one', 'A grocery list you can print', 'Contaminant checks for the whole plan']}
                     action={<><Button>Start a free trial</Button><Button variant="ghost">Not now</Button></>} note="Cancel any time." />
+                <Card className="p-6">
+                    <UpgradeCard variant="compact" icon={<Icon name="sparkle" size={18} />} title="Photo reading is part of Plus"
+                        description="With Plus we read recipe photos with AI." action={<Button>See what Plus adds</Button>} note="You can still paste the recipe as text, free." />
+                </Card>
                 <div className="flex flex-col gap-2.5"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-5 w-1/2" /><Skeleton className="h-24 w-full rounded-xl" /></div>
                 <Separator />
             </Section>

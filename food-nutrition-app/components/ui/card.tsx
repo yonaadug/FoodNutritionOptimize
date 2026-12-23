@@ -1,12 +1,15 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
+import { Slot } from "radix-ui"
 
 /**
  * Soft rounded cards (Vine theme): 20px corners, a 1px border, the card shadow.
  * `soft` is the quieter panel on surface-2 with no shadow ("Where this data comes from",
  * the home page's three links). Padding lives in the parts (CardHeader, CardContent,
  * CardFooter: 24px sides), or pass `className="p-6"` and put content straight in.
+ * `asChild` puts the card's look on its one child instead of a <div>:
+ *   <Card asChild variant="soft"><section aria-labelledby="src">...</section></Card>
  */
 const cardVariants = cva("flex flex-col gap-5 rounded-xl border border-border py-6", {
   variants: {
@@ -21,10 +24,12 @@ const cardVariants = cva("flex flex-col gap-5 rounded-xl border border-border py
 function Card({
   className,
   variant = "default",
+  asChild = false,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof cardVariants>) {
+}: React.ComponentProps<"div"> & VariantProps<typeof cardVariants> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot.Root : "div"
   return (
-    <div
+    <Comp
       data-slot="card"
       data-variant={variant}
       className={cn(cardVariants({ variant }), className)}

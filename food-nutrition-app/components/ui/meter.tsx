@@ -1,35 +1,86 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-export type MeterTone = "default" | "met" | "low" | "high"
+export type MeterTone = "default" | "met" | "low" | "high" | "uncertain" | "neutral"
 
 const FILL: Record<MeterTone, string> = {
   default: "bg-meter",
   met: "bg-success",
   low: "bg-warning",
   high: "bg-danger",
+  /** Might be over or under: warning stripes, since it isn't known. */
+  uncertain:
+    "bg-[repeating-linear-gradient(-45deg,var(--warning)_0_6px,color-mix(in_srgb,var(--warning)_55%,transparent)_6px_12px)]",
+  /** A quieter bar (fixed amounts, things the person chose rather than the planner). */
+  neutral: "bg-subtle-foreground",
 }
 
+const clamp = (n: number) => Math.max(0, Math.min(100, Number.isFinite(n) ? n : 0))
+
 /**
- * A horizontal bar for a share of something (% Daily Value, progress to a goal). The bar
- * is decoration: the number it shows must also be in the text next to it, so it's hidden
- * from screen readers. `value` is a percentage; anything over 100 shows a full bar.
+ * A horizontal bar for a share of something (% Daily Value, progress to a goal). `value`
+ * is the bar's percentage; anything over 100 shows a full bar.
+ *
+ * By default the bar is decoration (hidden from screen readers), so the number it shows
+ * must also be in the text next to it. Give it a `label` and it becomes a real
+ * `role="meter"` instead, read out with `label` and `now`/`min`/`max` (default: `value`
+ * out of 0-100) or `valueText`.
+ *
+ * `marker` draws a thin tick at that percentage (a goal's minimum on a min-max range).
+ *
+ *   <Meter value={pct} />
+ *   <Meter value={pct} tone="uncertain" marker={minPct} label="Fiber" now={12} max={30} valueText="12 g, goal 25-30 g" />
  */
 function Meter({
   value,
   tone = "default",
+  marker,
+  label,
+  now,
+  min = 0,
+  max = 100,
+  valueText,
   className,
   ...props
-}: React.ComponentProps<"span"> & { value: number; tone?: MeterTone }) {
-  const width = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
+}: Omit<React.ComponentProps<"span">, "role"> & {
+  value: number
+  tone?: MeterTone
+  marker?: number
+  /** Makes the bar a role="meter" with this accessible name. */
+  label?: string
+  now?: number
+  min?: number
+  max?: number
+  valueText?: string
+}) {
+  const a11y = label
+    ? {
+        role: "meter" as const,
+        "aria-label": label,
+        "aria-valuenow": now ?? clamp(value),
+        "aria-valuemin": min,
+        "aria-valuemax": max,
+        "aria-valuetext": valueText,
+      }
+    : { "aria-hidden": true as const }
   return (
     <span
       data-slot="meter"
-      aria-hidden="true"
-      className={cn("block h-2.5 w-full overflow-hidden rounded-full bg-meter-track", className)}
+      data-tone={tone}
+      className={cn("relative block h-2.5 w-full", className)}
+      {...a11y}
       {...props}
     >
-      <span className={cn("block h-full rounded-full", FILL[tone])} style={{ width: `${width}%` }} />
+      <span className="block h-full w-full overflow-hidden rounded-full bg-meter-track">
+        <span className={cn("block h-full rounded-full", FILL[tone])} style={{ width: `${clamp(value)}%` }} />
+      </span>
+      {marker !== undefined && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-muted-foreground/80"
+          style={{ left: `${clamp(marker)}%` }}
+        />
+      )}
     </span>
   )
 }

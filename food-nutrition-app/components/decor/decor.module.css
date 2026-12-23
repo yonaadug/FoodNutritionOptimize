@@ -16,6 +16,9 @@
   overflow: hidden;
   pointer-events: none;
   user-select: none;
+  /* On wide screens the art is cropped at the box's bottom: fade it out rather than cut it. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
 .top img {
   display: block;
@@ -31,7 +34,9 @@
   .top { top: -24px; height: 150px; }
 }
 
-/* ---- the side vine and the molecule column ---- */
+/* ---- the side vine and the molecule column ----
+   Placed against the page's content area (#main, position: relative in globals.css), so it
+   ends where the page does and never runs under the footer. */
 .side {
   /* The page's content column; the decor lives in the space either side of it. */
   --decor-content: var(--page-reading);
@@ -45,38 +50,60 @@
   display: none;
 }
 .side[data-content='default'] { --decor-content: var(--page-default); }
+.side[data-content='wide'] { --decor-content: var(--page-wide); }
 
 /* Hidden below 960px (VINE_THEME.md), and until the margin beside the column is wide enough
-   that nothing sits under text: 1100px for a 760px column, 1480px for a 1120px one. */
+   that nothing sits under text: 1100px for a 760px column, 1480px for a 1120px one, 1840px
+   for the planners' 1280px. */
 @media (min-width: 1100px) {
   .side[data-content='reading'] { display: block; }
 }
 @media (min-width: 1480px) {
   .side[data-content='default'] { display: block; }
 }
+@media (min-width: 1840px) {
+  .side[data-content='wide'] { display: block; }
+}
 
+/* The vine runs from its top to the end of the page (at most its own 1100px) and fades out
+   rather than stopping at an edge. */
 .vine {
   position: absolute;
+  bottom: 24px;
   width: min(200px, calc(var(--decor-gutter) + 24px));
-  height: 1100px;
+  max-height: 1100px;
   opacity: var(--decor-vine-opacity);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 140px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 140px), transparent);
 }
-.vine img { display: block; width: 100%; height: 100%; }
+.vine img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .side[data-vine='left'] .vine { left: -40px; }
 .side[data-vine='right'] .vine { right: -40px; }
 
+/* The molecules fill the column from the top; one that doesn't fit whole above the end of
+   the page wraps into a second column, which falls outside the box and isn't drawn. */
 .molecules {
   position: absolute;
+  bottom: 32px;
   width: min(250px, calc(var(--decor-gutter) - 48px));
   display: flex;
   flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 76px;
+  overflow: hidden;
   opacity: var(--decor-molecule-opacity);
 }
-.side[data-vine='left'] .molecules { right: 32px; align-items: flex-end; }
-.side[data-vine='right'] .molecules { left: 32px; align-items: flex-start; }
+.side[data-vine='left'] .molecules { right: 32px; }
+.side[data-vine='right'] .molecules { left: 32px; }
 
 .figure {
+  width: 100%;
+  display: flex;
+}
+.side[data-vine='left'] .figure { justify-content: flex-end; }
+.side[data-vine='right'] .figure { justify-content: flex-start; }
+.art {
   margin: 0;
   max-width: 100%;
   display: flex;
@@ -84,7 +111,7 @@
   align-items: center;
   gap: 6px;
 }
-.figure img {
+.art img {
   display: block;
   max-width: 100%;
   height: auto;

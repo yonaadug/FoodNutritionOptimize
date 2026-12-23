@@ -28,7 +28,8 @@ import { getWeekSnapshot, runWeek, useWeek, weekActions, type WeekState } from '
 import PlusGate from '@/components/billing/PlusGate';
 import PageContainer from '@/components/shell/PageContainer';
 import { PageDecor } from '@/components/decor';
-import { EYEBROW, FADE_IN, PANEL_SUB, PANEL_TITLE, SETTING_ROW, Spinner, UPDATING } from '@/components/planner/ui';
+import { EYEBROW, FADE_IN, PANEL_SUB, PANEL_TITLE, SETTING_ROW, UPDATING } from '@/components/planner/ui';
+import { Spinner } from '@/components/ui/spinner';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,10 +54,10 @@ const ALERT_ROW = 'col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2';
 
 /**
  * The side vine (on the right, as on a food page: the day planner has it on the left) and the
- * molecules, only where the margins clear the planner's 1280px column.
+ * molecules, beside the planner's 1280px column (they show from 1840px wide).
  */
 function Decor() {
-    return <div className="hidden min-[1840px]:block print:hidden"><PageDecor vine="right" content="default" molecules={['vitamin-c', 'folate', 'vitamin-a', 'vitamin-b2']} /></div>;
+    return <PageDecor vine="right" content="wide" molecules={['vitamin-c', 'folate', 'vitamin-a', 'vitamin-b2']} />;
 }
 
 function Settings({ week, planner, onRun }: { week: WeekState; planner: PlannerState; onRun: () => void }) {

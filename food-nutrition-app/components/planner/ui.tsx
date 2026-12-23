@@ -1,15 +1,10 @@
-import { ChevronDownIcon, Loader2Icon } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
  * Small pieces the day planner and the week planner share, built from the Vine theme's
  * tokens (docs/design/COMPONENTS.md). Everything else comes from components/ui.
  */
-
-/** A spinner beside "Planning…" and the like; the words next to it say what's happening. */
-export function Spinner({ className }: { className?: string }) {
-    return <Loader2Icon aria-hidden="true" className={cn('size-4 shrink-0 animate-spin', className)} />;
-}
 
 /** The eyebrow above a result's headline ("Your day · Everyday essentials"). */
 export const EYEBROW = 'text-[13px] font-bold uppercase tracking-[0.12em] text-eyebrow';

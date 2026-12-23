@@ -35,8 +35,13 @@ describe('theme tokens', () => {
         assert.deepEqual(lightOnly, [], 'add these to [data-theme=dark] in app/globals.css');
     });
 
-    it('a utility always beats a pre-redesign class: legacy sits below components and utilities', () => {
-        assert.match(css, /^@layer theme, base, legacy, components, utilities;/m);
+    it('a utility always beats a shell class: components sit below utilities', () => {
+        assert.match(css, /^@layer theme, base, components, utilities;/m);
+    });
+
+    it('has no pre-redesign classes or variables left', () => {
+        assert.doesNotMatch(css, /@layer legacy/);
+        assert.doesNotMatch(css, /--(bg-card|bg-page|text-secondary|text-muted|border-strong|space-[0-9]|radius-pill):/);
     });
 });
 

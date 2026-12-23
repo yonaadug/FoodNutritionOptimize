@@ -58,7 +58,7 @@ export default function NutrientBreakdown({ items, initial = 'protein_g' }: { it
                                 <span className="shrink-0 text-right text-muted-foreground tabular-nums">{fmtNumber(r.value)} {unit}{isFilled(r.food, nutrient) && <OlderEntryMark />} · {Math.round(r.pct)}%</span>
                             </div>
                             {/* Fixed-amount foods in a quieter colour than the ones the planner chose. */}
-                            <Meter value={r.pct} className={r.fixed ? 'h-2 [&>span]:bg-subtle-foreground' : 'h-2 [&>span]:bg-primary'} />
+                            <Meter value={r.pct} tone={r.fixed ? 'neutral' : 'default'} className="h-2" />
                         </li>
                     ))}
                 </ul>

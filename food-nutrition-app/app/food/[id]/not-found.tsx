@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import IntentLink from '@/components/ui/IntentLink';
 import PageContainer from '@/components/shell/PageContainer';
+import { FOOD_MOLECULES, PageDecor } from '@/components/decor';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import Icon from '@/components/ui/Icon';
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: 'Food not found', robots: { index: fa
 export default function FoodNotFound() {
     return (
         <PageContainer className="pt-10 pb-16 md:pt-14">
-            {/* No side decor: the page is short, and PageDecor would run under the footer's text. */}
+            <PageDecor vine="right" molecules={FOOD_MOLECULES} />
             <Card className="items-center gap-2 px-6 py-12 text-center">
                 <span aria-hidden="true" className="mb-2 grid size-12 place-items-center rounded-full bg-primary-soft text-primary-soft-foreground">
                     <Icon name="search" size={20} />

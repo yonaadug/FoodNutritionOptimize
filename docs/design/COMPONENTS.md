@@ -17,16 +17,15 @@ npm run build && DESIGN_PREVIEW=1 PORT=3830 node scripts/standalone.mjs
 
 | What | Where |
 |---|---|
-| Tokens, Tailwind setup, base styles, shell styles, legacy classes | `food-nutrition-app/app/globals.css` |
+| Tokens, Tailwind setup, base styles, shell styles | `food-nutrition-app/app/globals.css` |
 | PostCSS (Tailwind v4, no `tailwind.config`) | `food-nutrition-app/postcss.config.mjs` |
 | shadcn/ui config | `food-nutrition-app/components.json` (style new-york, aliases `@/components/ui`, `@/lib/utils`) |
 | `cn()` | `food-nutrition-app/lib/utils.ts` |
-| Components | `food-nutrition-app/components/ui/*` (shadcn ones in lowercase files; `IntentLink`, `Icon`, `NumberInput`, `Toaster`, `InlineScript` from before) |
+| Components | `food-nutrition-app/components/ui/*` (shadcn ones and the theme's own in lowercase files; `IntentLink`, `Icon`, `NumberInput`, `Toaster`, `InlineScript` from before) |
 | Decor | `food-nutrition-app/components/decor/*`, art in `public/decor/` |
-| Shell | `components/shell/SiteHeader.tsx`, `SiteFooter.tsx`, `PageContainer.tsx`, `PageSkeletons.tsx`, `NavigationEffects.tsx`, `RouteTransition.tsx`; `components/ThemeToggle.tsx`; `components/account/AccountMenu.tsx`, `SignedInMenu.tsx` |
+| Shell | `components/shell/SiteHeader.tsx`, `SiteFooter.tsx`, `PageContainer.tsx`, `PageSkeletons.tsx`, `NavigationEffects.tsx`, `RouteTransition.tsx`, `ThemeSync.tsx`; `components/ThemeToggle.tsx`; `components/account/AccountMenu.tsx`, `SignedInMenu.tsx` |
 | Fonts | imported in `app/layout.tsx` from `@fontsource-variable/fraunces` (opsz, normal and italic) and `@fontsource-variable/nunito-sans` (wght) |
-| Legacy-class inventory | `node scripts/legacy-classes.mjs` |
-| Tests for all this | `lib/design.test.ts` (tokens have dark values, layer order, no Google fonts, decor list, `cn`) |
+| Tests for all this | `lib/design.test.ts` (tokens have dark values, layer order, no old classes, no Google fonts, decor list, `cn`) |
 
 ## The theme
 
@@ -92,19 +91,18 @@ No gradient washes, no emoji, 44px touch targets.
 
 ### Layers: why a utility always wins
 
-`globals.css` declares `@layer theme, base, legacy, components, utilities`. The
-pre-redesign classes sit in `legacy`, so any Tailwind utility beats them, whatever the
-specificity. CSS modules are unlayered, so they beat everything, utilities included: when
-you move a file to Tailwind, move it off its module too.
+`globals.css` declares `@layer theme, base, components, utilities`: the shell's few
+classes sit in `components`, so any Tailwind utility beats them, whatever the specificity.
+CSS modules are unlayered, so they'd beat everything, utilities included; there are none
+left outside `components/decor`, and new code doesn't add any.
 
-Base styles that differ from plain Tailwind (they keep old markup working; rely on them):
-bare `<ul>`/`<ol>` (no `class`) keep their bullets; links without a `class` are green and
-underlined; inline `<svg>` stays inline (Tailwind would make it a block); `h1`-`h4` have
-sizes and Fraunces.
+The hand-written classes from before the redesign are gone (December 2026: every page is
+on Tailwind). Don't bring back global classes for a page; compose utilities, or ask for a
+component.
 
-Names Tailwind must not generate, because an old class has the same name: `ring` (bare;
-`ring-2` etc. are fine) and `container` (kept as the old 1180px column; don't use it in new
-code).
+Base styles that differ from plain Tailwind (rely on them): bare `<ul>`/`<ol>` (no
+`class`) keep their bullets; links without a `class` are green and underlined; inline
+`<svg>` stays inline (Tailwind would make it a block); `h1`-`h4` have sizes and Fraunces.
 
 ## Page widths: PageContainer
 
@@ -138,17 +136,19 @@ Each file's top comment says when to use it.
 |---|---|
 | `Button`, `buttonVariants` | Variants `default` (solid green), `outline` (green outline on card, as "Sign in" / "9 types"), `soft`, `secondary` (neutral), `ghost`, `link`, `destructive`. Sizes `default` (44px), `lg` (56px, hero search), `sm` (36px, dense desktop rows only), `icon` (44), `icon-sm` (36), `icon-lg` (56). An icon-only button needs `aria-label`. |
 | Links as buttons | `<Button asChild variant="outline"><IntentLink href="/plan">Plan a day</IntentLink></Button>`, or `className={buttonVariants({ variant: 'outline' })}` on an `IntentLink`. Never import `next/link` (lib/link-intent.test.ts fails the build). |
-| `Card` + `CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`/`CardAction` | `variant="soft"` for the quiet surface-2 panel. Parts pad 24px sides; or `className="p-6"` and no parts. `CardTitle` is a `div`: put an `h2` inside it (or use `<h2 className="text-2xl">`) when it's a heading. |
+| `Card` + `CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`/`CardAction` | `variant="soft"` for the quiet surface-2 panel. Parts pad 24px sides; or `className="p-6"` and no parts. `asChild` puts the card's look on its one child (`<Card asChild><section aria-labelledby=...>`), instead of `cardVariants()` on a raw element. `CardTitle` is a `div`: put an `h2` inside it (or use `<h2 className="text-2xl">`) when it's a heading. |
 | `Badge` | A label chip that does nothing: `default` (soft green, "USDA Foundation"), `secondary` (neutral, a category), `outline`, `solid`, `success`, `warning`, `destructive`. |
 | `Chip` | A chip you press: filters, suggestions, recent searches, links to categories (`asChild` + `IntentLink`). Toggle chips set `aria-pressed`. 40px with a 48px hit area. |
 | `Input`, `Textarea`, `Label` | Always label (`<Label htmlFor>`), or `aria-label` / `sr-only` label when the label is visible some other way. The big search box: `<Input className="h-14 rounded-full px-5 text-lg" />` next to `<Button size="lg">`. |
+| `NumberInput` | A labelled number field that keeps half-typed text ("1.") and reports `undefined` when empty: `label`, `hideLabel`, `unit`, `min`, `step`, `placeholder`. It's the theme's `Input`; `className` goes on the input (usually a width, `w-[92px]`). |
 | `NativeSelect` + `NativeSelectOption` | The browser's `<select>`, themed. Works server-side and without JS: prefer it for plain option lists (type, serving). |
 | `Select` (Radix) | When options need custom rendering. Client-only behaviour. |
 | `Checkbox`, `RadioGroup` + `RadioGroupItem`, `Switch` | 20px controls with a larger invisible hit area; pair each with a `Label`. |
 | `ToggleGroup` + `ToggleGroupItem` | Default look is a segmented control (a soft track, the chosen option raised); `variant="outline"` for separate outlined pills. Replaces the old `.segmented`. |
 | `Tabs` | Pill tabs; `TabsList variant="line"` for underline tabs. |
 | `Table` + parts | Data tables; header is 13px bold tertiary, rows have 1px borders. Wrapped in a horizontal scroller already. |
-| `Meter`, `MeterRow` | Bars for % DV / goal progress. `MeterRow name amount percent value` is the food page's nutrient row; tones `default`, `met`, `low`, `high`. The bar is `aria-hidden`: the numbers must be in text. |
+| `Meter`, `MeterRow` | Bars for % DV / goal progress. `MeterRow name amount percent value` is the food page's nutrient row. Tones `default`, `met`, `low`, `high`, `uncertain` (warning stripes: might be over, not known), `neutral` (a quieter bar). `marker={pct}` draws a tick (a goal's minimum on a range). By default the bar is `aria-hidden` and the numbers must be in text; pass `label` (with `now`, `min`, `max`, `valueText`) to make it a `role="meter"` instead. |
+| `Spinner` | `<Spinner />` beside "Planning…" (hidden from screen readers; the words say it); `label="Loading…"` when it stands alone. 16px, current colour; `className="size-6 text-primary"`. |
 | `Progress` | Radix progress bar (has a role and value); give it `aria-label`. |
 | `Alert` + `AlertTitle`/`AlertDescription` | Callouts: `default` (neutral), `info` (soft green), `success`, `warning`, `destructive`. No role by default: add `role="alert"` for an error that appears after an action, `role="status"` for a quiet update. |
 | `Accordion` | Disclosures ("Details and sources"). |
@@ -156,7 +156,7 @@ Each file's top comment says when to use it.
 | `DropdownMenu`, `Popover`, `Tooltip` | Pass `modal={false}` to a `DropdownMenu` that shouldn't lock the page's scroll. Each `Tooltip` brings its own provider. A tooltip is never the only place information lives (touch can't hover). |
 | `Separator`, `Skeleton`, `ScrollArea` | As shadcn. |
 | `EmptyState` | Empty lists: icon, title, description, action; `headingLevel` keeps the outline right. |
-| `UpgradeCard` | The Plus offer where a Plus feature would be; presentational, with an `action` slot for `PlusActions` and friends. |
+| `UpgradeCard` | The Plus offer where a Plus feature would be; presentational, with an `action` slot for `PlusActions` and friends. `variant="compact"` is the small dashed panel that sits inside another card (no eyebrow; its title is a bold line, not a heading, unless `headingLevel`; `icon` before it). |
 | `Icon` | The site's own small icon set. `lucide-react` icons are also available. Icons next to text are `aria-hidden` (both are by default). |
 
 Need a variant that isn't here? Don't fork the component in your page: compose it
@@ -175,21 +175,25 @@ import { PageDecor, FOOD_MOLECULES, moleculesFor } from '@/components/decor';
 - The **top vine** is on every page already (the layout renders `TopVine`, behind the
   header). Don't add it.
 - **`PageDecor`** adds the side vine and the molecule column. Once per page, as a direct
-  child of the page's root, and **nothing between it and `<body>` may be positioned**
-  (no `relative` on your `<main>`): it's placed against the whole page.
+  child of the page's root, and **nothing between it and `#main` may be positioned**
+  (no `relative` on your `<main>`): it's placed against the content area, `#main`, which
+  runs from under the header to above the footer. It stops there: the vine fades out
+  above the footer, and a molecule that wouldn't fit whole is left out, so a short page
+  (sign-in, a 404) shows fewer.
 - Props: `vine` `'left'` (home, the default) or `'right'` (food pages; mirrors the page, and
   anchors the top vine right too); `molecules`, top to bottom (default the home page's four);
-  `content` `'reading'` (760px column, the default) or `'default'` (1120px); `top` in px
-  from the page top (default 260).
+  `content` `'reading'` (760px column, the default), `'default'` (1120px) or `'wide'`
+  (1280px, the planners); `top` in px below the top of `#main` (default 184, which puts
+  the vine 260px from the top of the page, as in the previews).
 - The molecules, their captions and the nutrients they stand for are one list in
   `components/decor/molecules.ts`: `vitamin-d3`, `vitamin-c`, `folate`, `vitamin-b6`,
   `vitamin-b2`, `vitamin-a`, `vitamin-b3`. `HOME_MOLECULES` and `FOOD_MOLECULES` are the
   previews' columns; `moleculesFor(nutrientKeys, count, fallback)` puts the relevant ones
   first (vitamin D on fish, folate on greens), using nutrition.db column names.
 - It shows only where the margin can hold it without touching text: from 1100px wide
-  beside a 760px column, from 1480px beside a 1120px one (VINE_THEME.md's floor is 960px).
-  On the planners (`wide`) leave it out, or use `content="default"` on a page that's
-  really 1120px.
+  beside a 760px column, 1480px beside a 1120px one, 1840px beside the planners' 1280px
+  (VINE_THEME.md's floor is 960px). Pass the `content` that matches your column; don't
+  wrap it in your own breakpoint.
 - It's `aria-hidden`, ignores the pointer, lazy-loads, drops out in print, and is lighter
   in dark mode with the drawings inverted. Opacity comes from `--decor-*` tokens.
 
@@ -224,7 +228,10 @@ control and a `text-sm text-danger` message tied with `aria-describedby`.
 
 **Empty state.** `<EmptyState>` inside the card or list it replaces.
 
-**Upgrade card.** `<UpgradeCard>` where the feature would be; keep `PlusGate`'s logic.
+**Upgrade card.** `<UpgradeCard>` where the feature would be; keep `PlusGate`'s logic. A
+`PlusGate` without `compact` stands in for a whole page (`/plan/week`): locked, it renders
+the page's `<main>` (reading column, side decor) with the card's title as the `<h1>`.
+Inside a panel use `compact`, or `UpgradeCard variant="compact"` for a custom gate.
 
 **Breadcrumb.** `<nav aria-label="Breadcrumb">` with an `ol` (`flex flex-wrap gap-1.5
 text-sm text-subtle-foreground`), links `text-muted-foreground hover:text-primary`, the
@@ -244,18 +251,26 @@ skeletons (below).
   their `<main>`.
 - **Page changes**: `RouteTransition` cross-fades pages; `NavigationEffects` shows a
   skeleton from `PageSkeletons.tsx` when a page is slow (kinds `home`, `food`,
-  `food-list`, `link-index`, `account`; chosen in `lib/navigation-ux.ts`). The skeletons
-  are drawn to the previews' layouts. If your page's layout ends up different, ask for the
-  skeleton to be updated; say which kind and what changed.
+  `food-list`, `link-index`, `account`, `sign-in`; chosen in `lib/navigation-ux.ts`). Pages
+  built ahead of time (the planners, `/recipes`, methodology, the policies) have none: they
+  arrive in one quick trip. If a page's layout changes, ask for its skeleton to be
+  updated; say which kind and what changed.
+- **Theme on error documents**: some 404s (a `notFound()` in a dynamic page, like
+  `/food/999999999`) arrive as Next's bare error document, drawn entirely in the browser,
+  where the layout's inline theme script never runs. `ThemeSync` puts `data-theme` back.
 - **Toasts**: `showToast` (`hooks/useToasts.ts`) and the shell's `Toaster`.
 - **Focus rings**: the base style draws a 2px green outline on `:focus-visible`; the
   components use a soft ring instead. Don't remove either (`outline-none` only with a
   visible replacement).
+- **Bars fixed to the bottom of the screen**: give one the class `bottom-bar` (always shown;
+  the planner's `action-bar` counts too) or `bottom-bar-narrow` (shown only below 960px,
+  like the recipe editor's calorie bar), and the footer makes room for it. Still leave
+  room at the end of your own content (`pb-28` or so) so the bar never covers it.
 - **Class names the shell styles, keep them where they are**: `.site-header`,
-  `.site-footer` (the week planner's print styles hide them), `.action-bar` (the footer
-  makes room for the planner's bar), `.search-results[aria-busy]`, `.step-panel`,
-  `.planner-welcome-slot` / `.planner-pending` with `:root[data-planner]`. These live in the
-  shell block of `globals.css`, not the legacy one.
+  `.site-footer` (the week planner's print styles hide them), `.action-bar`,
+  `.bottom-bar`, `.bottom-bar-narrow`, `.search-results[aria-busy]`, `.step-panel`,
+  `.planner-welcome-slot` / `.planner-pending` with `:root[data-planner]`. They live in the
+  shell block of `globals.css`.
 
 ## Rules for page work
 
@@ -275,13 +290,13 @@ Keep such a component's props and behaviour the same; change only how it looks.
 
 **Nobody but the foundation edits** (ask instead):
 
-- `app/globals.css` (tokens, base, shell and legacy classes), `postcss.config.mjs`,
+- `app/globals.css` (tokens, base and shell classes), `postcss.config.mjs`,
   `components.json`, `lib/utils.ts`, `package.json` / `package-lock.json` (no new
   dependencies, and no `npx shadcn add`: ask for the component)
 - `components/ui/**` (all of it, including `IntentLink`, `Icon`, `NumberInput`, `Toaster`)
 - `components/decor/**`, `public/decor/**`
 - `app/layout.tsx`, `components/shell/SiteHeader.tsx`, `SiteFooter.tsx`, `PageContainer.tsx`,
-  `PageSkeletons.tsx`, `NavigationEffects.tsx`, `RouteTransition.tsx`,
+  `PageSkeletons.tsx`, `NavigationEffects.tsx`, `RouteTransition.tsx`, `ThemeSync.tsx`,
   `components/ThemeToggle.tsx`, `components/account/AccountMenu.tsx`,
   `components/account/SignedInMenu.tsx`, `lib/nav.ts`
 - `app/design/page.tsx`, `lib/design.test.ts`, `lib/security/**`, this file and
@@ -291,61 +306,23 @@ Keep such a component's props and behaviour the same; change only how it looks.
 you worked around it meanwhile (a `className` on the shared component, a wrapper in your
 own file). Never copy a shared component into your folder to change it.
 
-**Moving a page off the old styles.**
+**Before you hand over.**
 
-1. Rebuild the page's markup with Tailwind and `components/ui`; drop its legacy classes and
-   its `*.module.css` (delete the module file when nothing imports it).
-2. Don't edit the `@layer legacy` block, even for classes only you used. Run
-   `node scripts/legacy-classes.mjs --unused` at the end and put the list in your report;
-   the foundation deletes them (another page may still need one you think is yours).
-3. Keep every test passing. Tests that read source (`lib/legal.test.ts`,
+1. Build with Tailwind and `components/ui`; no new `*.module.css` and no global classes.
+2. Keep every test passing. Tests that read source (`lib/legal.test.ts`,
    `lib/methodology.test.ts`, `lib/billing/gate-wiring.test.ts`, `lib/link-intent.test.ts`,
    `lib/security/raw-html.test.ts`) check wiring, not classes; if one asserts markup that
    legitimately changed, update the assertion, keep its intent, and say so in the report.
-4. Check: `npm run check`; `node scripts/smoke.mjs http://127.0.0.1:<port>` against
+3. Check: `npm run check`; `node scripts/smoke.mjs http://127.0.0.1:<port>` against
    `PORT=<port> node scripts/standalone.mjs` after a build; your pages at 390px and
-   1280px, light and dark: no console errors, no CSP violations, no sideways scroll,
-   everything reachable by keyboard.
+   1280px (and 1920px if they have side decor), light and dark: no console errors, no CSP
+   violations, no sideways scroll, everything reachable by keyboard.
 
-## Legacy classes still in use (at the end of the foundation)
+## The old classes
 
-`node scripts/legacy-classes.mjs` prints the live list (file by file; `--classes` for class
-by class). At hand-over, by owner:
-
-- **Foods**: `breadcrumb` `browse-*` `btn` `btn-add` `btn-ghost` `btn-primary`
-  `btn-primary-soft` `btn-secondary` `btn-sm` `callout*` `category-list` `chip` `chip-btn`
-  `chip-list` `chip-primary` `chip-success` `chip-warn` `col-100g` `compare-*` `custom-amount*`
-  `dv-bar*` `dv-num-cell` `empty-icon` `empty-state` `explore*` `fade-in` `field`
-  `field-label` `food-actions*` `food-card*` `food-data-col` `food-detail` `food-grid`
-  `food-group-item` `food-head*` `food-label-col` `food-layout` `food-link` `food-meta`
-  `food-name*` `food-page` `food-row*` `food-stat` `group-row` `highlight*` `icon-btn*`
-  `input` `input-sm` `label-scroller` `list-footer` `muted` `num` `nutrient-table`
-  `older-mark` `pager` `panel*` `plan-cta` `plan-link` `provenance*` `recent-*` `result-*`
-  `rich-in` `row` `search-*` `secondary` `section-title` `select` `serving-picker`
-  `skeleton` `skeleton-row` `small` `source-badge` `spinner` `stack` `stack-lg`
-  `table-scroll` `tabular` `tiny` `type-*` `types-*` `unit`
-- **Planner**: `action-bar*` `action-summary` `basket-*` `btn*` `callout*` `chip*`
-  `code-block` `disclosure*` `empty-*` `eyebrow` `fade-in` `field` `field-label` `food-*`
-  (rows) `goal-*` `hero*` `icon-btn*` `input` `input-num` `input-xs` `is-updating`
-  `issue*` `layout-2col` `legend` `list-footer` `macro-bar` `main` `meal-*` `muted`
-  `panel*` `plan-hero` `preset-*` `progress-*` `quick-fixes` `radio-line` `result-list`
-  `result-scroll` `ring` `row` `row-wrap` `safety-*` `search-box` `search-clear`
-  `search-icon` `secondary` `section-title` `segmented` `select` `setting-*` `skeleton`
-  `small` `spacer` `spinner` `stack` `stack-lg` `stat*` `status-text` `step-*` `stepper`
-  `sticky-col` `suggestion*` `switch` `switch-track` `table-scroll` `tabular` `tiny`
-  `toggle-line` `undo-bar` `unit` `unused` `unused-list`
-- **Recipes**: `btn` `btn-block` `btn-danger-ghost` `btn-ghost` `btn-lg` `btn-primary`
-  `btn-primary-soft` `btn-secondary` `btn-sm` `chip` `chip-danger` `chip-warn` `field`
-  `field-label` `input` `input-sm` `muted` `panel` `panel-title` `row-wrap`
-  `section-title` `select` `small` `spinner` `tiny` `unit`
-- **Account and the rest**: `breadcrumb` `btn*` `callout*` `empty-icon` `empty-state`
-  `eyebrow` `field` `field-label` `food-page` `icon-btn*` `input` `panel` `panel-title`
-  `prose` `row` `row-wrap` `secondary` `section-title` `segmented` `skeleton`
-  `skeleton-row` `small` `spacer` `spinner` `stack` `table-scroll`
-- **Foundation** (`components/ui/NumberInput.tsx`, used by the planner and recipes):
-  `input-unit` `input` `input-sm` `field-label` `unit`. Converting it is a foundation job;
-  ask when you need it.
-
-The old CSS variables (`--bg-card`, `--text-secondary`, `--primary-soft`, `--space-*`,
-`--radius-pill`, ...) are kept as aliases of the new tokens for the CSS modules that use
-them. New code uses the Tailwind names.
+Gone. The `@layer legacy` block, its CSS variable aliases (`--bg-card`, `--text-secondary`,
+`--space-*`, ...) and the `container` / `ring` compatibility were deleted in December
+2026, once every page had moved to Tailwind; `lib/design.test.ts` keeps them out.
+`node scripts/legacy-classes.mjs` still exists for the next migration: it reads class
+lists only (`className="..."`, the strings in a `className={...}` expression or a
+`cn()` / `clsx()` / `cva()` call), so `variant="secondary"` or `scope="row"` don't count.

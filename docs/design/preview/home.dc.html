@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NutritionDictionary home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&amp;family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FBFAF6}
+a{color:#3F5F42}a:hover{color:#2C452F}
+@media (max-width: 960px){.decor-side{display:none}}
+</style>
+</helmet>
+<div style="position: relative; overflow: hidden; min-height: 1640px; background: #FBFAF6; color: #1F2621; font-family: 'Nunito Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.55">
+
+<img src="/_blob/61be01c1b872088d08b313577728b8d5" alt="" aria-hidden="true" style="position: absolute; top: -30px; left: 0; width: 100%; height: 240px; object-fit: cover; object-position: left top; opacity: {{vineOpacity}}; pointer-events: none">
+<img class="decor-side" src="/_blob/dfbcb1c54a72abef7aaeba5641e23d34" alt="" aria-hidden="true" style="position: absolute; top: 260px; left: -40px; width: 200px; height: 1100px; opacity: {{vineOpacity}}; pointer-events: none">
+
+<div class="decor-side" aria-hidden="true" style="position: absolute; top: 300px; right: 32px; width: 250px; display: flex; flex-direction: column; align-items: flex-end; gap: 72px; opacity: {{molOpacity}}; pointer-events: none">
+<figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<img src="/_blob/0369e8766356d7c0c75c7f2612e2dbc2" alt="" style="width: 240px; height: auto">
+<figcaption style="font-family: 'Fraunces', serif; font-style: italic; font-size: 13px; color: #3B403C">Vitamin D3 · cholecalciferol</figcaption>
+</figure>
+<figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<img src="/_blob/9370a92e9803abdbd8f378d8b69b50fa" alt="" style="width: 140px; height: auto">
+<figcaption style="font-family: 'Fraunces', serif; font-style: italic; font-size: 13px; color: #3B403C">Vitamin C · ascorbic acid</figcaption>
+</figure>
+<figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<img src="/_blob/93e8a2fc02850fe2b5b4c1a31ec5db58" alt="" style="width: 240px; height: auto">
+<figcaption style="font-family: 'Fraunces', serif; font-style: italic; font-size: 13px; color: #3B403C">Folate · folic acid</figcaption>
+</figure>
+<figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<img src="/_blob/d1b8d8b46369275b08de8500476a1ea4" alt="" style="width: 120px; height: auto">
+<figcaption style="font-family: 'Fraunces', serif; font-style: italic; font-size: 13px; color: #3B403C">Vitamin B6 · pyridoxine</figcaption>
+</figure>
+</div>
+
+<header style="position: relative; max-width: 1120px; margin: 0 auto; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="#" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1F2621">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="none" stroke="#3F5F42" stroke-width="1.5"></circle><path d="M17 26 C11 20 10 13 17 8 C24 13 23 20 17 26 Z M17 26 V12" fill="none" stroke="#3F5F42" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+<span style="font-family: 'Fraunces', serif; font-weight: 600; font-size: 22px; letter-spacing: -0.01em">NutritionDictionary</span>
+</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<a href="#" style="padding: 10px 14px; border-radius: 999px; background: #EAF0E6; color: #2C452F; text-decoration: none; font-weight: 700">Foods</a>
+<a href="#" style="padding: 10px 14px; border-radius: 999px; color: #2E3530; text-decoration: none; font-weight: 600">Plan</a>
+<a href="#" style="padding: 10px 14px; border-radius: 999px; color: #2E3530; text-decoration: none; font-weight: 600">Recipes</a>
+<a href="#" style="margin-left: 8px; padding: 10px 18px; border-radius: 999px; border: 1.5px solid #3F5F42; color: #2C452F; text-decoration: none; font-weight: 700">Sign in</a>
+</nav>
+</header>
+
+<main style="position: relative; max-width: 760px; margin: 0 auto; padding: 96px 24px 64px; display: flex; flex-direction: column; gap: 56px">
+
+<section style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px">
+<p style="margin: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #4D6B50">USDA data for about 9,400 foods</p>
+<h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 600; font-size: 64px; line-height: 1.05; letter-spacing: -0.02em; color: #1F2621">What's in your food?</h1>
+<p style="margin: 0; max-width: 560px; font-size: 18px; color: #4B524D">Look up the nutrients and contaminants in any food, work out a recipe's nutrition, and plan a day that meets your goals.</p>
+<form role="search" style="margin-top: 14px; width: 100%; display: flex; flex-wrap: wrap; gap: 10px">
+<label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search foods</label>
+<input id="q" type="search" value="cod" style="flex: 1 1 280px; min-height: 56px; padding: 0 20px; border-radius: 999px; border: 1.5px solid #CFD8CB; background: #FFFFFF; font: inherit; font-size: 18px; color: #1F2621">
+<button type="submit" style="min-height: 56px; padding: 0 28px; border-radius: 999px; border: 0; background: {{accent}}; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer">Search</button>
+</form>
+</section>
+
+<section aria-labelledby="result-title" style="display: flex; flex-direction: column; gap: 14px">
+<h2 id="result-title" style="margin: 0; font-family: 'Fraunces', serif; font-weight: 400; font-size: 22px; color: #2E3530">5 foods match "cod"</h2>
+<article style="padding: 22px 24px; border-radius: 20px; background: #FFFFFF; border: 1px solid #E3E8DF; box-shadow: 0 1px 2px rgba(31,38,33,0.04), 0 8px 24px rgba(63,95,66,0.06); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 320px">
+<p style="margin: 0; font-size: 18px"><strong style="font-family: 'Fraunces', serif; font-size: 22px; font-weight: 600">Cod</strong> <span style="color: #5A615C">· most common: Atlantic · wild caught · raw</span></p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 3px 10px; border-radius: 999px; background: #F2F1EA; font-size: 13px; color: #3B403C">Finfish and shellfish</span>
+<span style="padding: 3px 10px; border-radius: 999px; background: #EAF0E6; font-size: 13px; color: #2C452F; font-weight: 700">USDA Foundation</span>
+</div>
+<p style="margin: 0; font-size: 15px; color: #3B403C"><strong>14 g</strong> protein · <strong>1.1 mcg</strong> vitamin B12 · <strong>19 mcg</strong> selenium</p>
+</div>
+<div style="display: flex; align-items: center; gap: 18px">
+<p style="margin: 0; text-align: right; line-height: 1.2"><span style="font-family: 'Fraunces', serif; font-size: 30px; font-weight: 600">60</span> <span style="font-size: 14px">kcal</span><br><span style="font-size: 13px; color: #5A615C">per 3 oz</span></p>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #3F5F42; background: #FFFFFF; color: #2C452F; font: inherit; font-weight: 700; cursor: pointer">9 types</button>
+</div>
+</article>
+</section>
+
+<section aria-label="What you can do" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+<a href="#" style="padding: 22px; border-radius: 20px; background: #F5F7F1; border: 1px solid #E3E8DF; text-decoration: none; color: #1F2621; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600">Every nutrient</span>
+<span style="font-size: 15px; color: #4B524D">Vitamins, minerals and % Daily Value, per real serving.</span>
+</a>
+<a href="#" style="padding: 22px; border-radius: 20px; background: #F5F7F1; border: 1px solid #E3E8DF; text-decoration: none; color: #1F2621; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600">Plan a day</span>
+<span style="font-size: 15px; color: #4B524D">Pick foods you like; we find a day that meets your goals.</span>
+</a>
+<a href="#" style="padding: 22px; border-radius: 20px; background: #F5F7F1; border: 1px solid #E3E8DF; text-decoration: none; color: #1F2621; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600">Read a recipe</span>
+<span style="font-size: 15px; color: #4B524D">Paste a recipe for its nutrition. Photos with Plus.</span>
+</a>
+</section>
+
+</main>
+
+<footer style="position: relative; max-width: 1120px; margin: 0 auto; padding: 40px 24px 56px; border-top: 1px solid #E3E8DF; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 14px; color: #5A615C">
+<span>Data: USDA FoodData Central, FDA Total Diet Study. For general information, not medical advice.</span>
+<span><a href="#">Methodology</a> · <a href="#">Privacy</a> · <a href="#">Terms</a></span>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3F5F42","options":["#3F5F42","#5E7A5A","#6B5B8A"],"section":"Theme"},"vineOpacity":{"editor":"range","default":0.85,"min":0.2,"max":1,"step":0.05,"section":"Theme"},"molOpacity":{"editor":"range","default":0.6,"min":0.2,"max":1,"step":0.05,"section":"Theme"},"$preview":{"width":1440,"height":1640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+accent: this.props.accent ?? '#3F5F42',
+vineOpacity: this.props.vineOpacity ?? 0.85,
+molOpacity: this.props.molOpacity ?? 0.6,
+};
+}
+}
+</script>
+</body>
+</html>

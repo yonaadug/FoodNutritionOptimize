@@ -52,11 +52,8 @@ Feature work is specified in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
 
 ## P0: owner actions
 
-- [ ] **Opt the AWS accounts out of AI-service content use before deploying photo moderation.** AWS may store and use
-      images sent to Rekognition to improve the service unless the account opts out. Attach an AWS Organizations
-      AI services opt-out policy (all services, or Rekognition) to the dev and prod accounts; the privacy page already
-      says the accounts are opted out (docs/LEGAL.md 8b).
-
+- [x] **AWS accounts opted out of AI-service content use** (2026-12-23): AWS Organizations policy
+      `nutritiondictionary-ai-optout` (all AI services) attached to the prod and dev accounts only.
 - [ ] **Register nutritiondictionary.com.** Available on 2026-11-14 (Route 53 confirmed): $16/yr at Route 53, $11.81 at
       Porkbun. The name is NutritionDictionary. No exact-match app, site or US trademark was found, but the name is
       descriptive, so it may be hard to register as your own trademark. Details in [docs/aws/DOMAIN.md](docs/aws/DOMAIN.md).
